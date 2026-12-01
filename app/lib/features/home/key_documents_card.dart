@@ -4,7 +4,6 @@ import 'package:go_router/go_router.dart';
 
 import '../../data/providers.dart';
 import '../../models/models.dart';
-import '../../core/theme.dart';
 import '../../widgets/common.dart';
 import '../../widgets/ui.dart';
 
@@ -94,8 +93,8 @@ class _DocChip extends StatelessWidget {
       null => ('No expiry', Tone.accent),
       int d when d < 0 => ('Expired', Tone.bad),
       int d when d <= 30 => ('$d days', Tone.warn),
-      int d when d <= 90 => (fmtDate(r!.expiryDate), Tone.warn),
-      _ => (fmtDate(r!.expiryDate), Tone.good),
+      int d when d <= 90 => (fmtDate(r.expiryDate), Tone.warn),
+      _ => (fmtDate(r.expiryDate), Tone.good),
     };
     final (fg, bg) = toneColors(context, tone);
     return InkWell(

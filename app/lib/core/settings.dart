@@ -61,7 +61,7 @@ class Settings extends ChangeNotifier {
   Future<void> setBiometric(bool on) => _set('biometric', on ? '1' : '0');
 
   static String _hash(String pin, String salt) {
-    var bytes = utf8.encode('$salt:$pin');
+    List<int> bytes = utf8.encode('$salt:$pin');
     for (var i = 0; i < 20000; i++) {
       bytes = sha256.convert(bytes).bytes;
     }
