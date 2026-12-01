@@ -108,7 +108,7 @@ class HomeScreen extends ConsumerWidget {
                 Expanded(
                   child: StatTile(
                     value: '$next90',
-                    label: 'expiring soon',
+                    label: 'expiring',
                     tone: next90 > 0 ? Tone.warn : null,
                     onTap: () => context.go('/reminders'),
                   ),

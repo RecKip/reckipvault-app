@@ -2,6 +2,339 @@
 // (Same list as supabase/migrations/20261124000002_seed_categories.sql.)
 const List<Map<String, dynamic>> seedCategories = [
   {
+    "id": "card",
+    "key": "card",
+    "name": "Bank cards",
+    "icon": "credit_card",
+    "color": "#3C3489",
+    "sort_order": 17,
+    "expiry_label": "Card expiry",
+    "field_schema": [
+      {
+        "key": "card_type",
+        "label": "Card type",
+        "type": "select",
+        "options": [
+          "Debit",
+          "Credit",
+          "Prepaid",
+          "Charge",
+          "Business",
+          "Other"
+        ]
+      },
+      {
+        "key": "network",
+        "label": "Network",
+        "type": "select",
+        "options": [
+          "Visa",
+          "Mastercard",
+          "American Express",
+          "UnionPay",
+          "Discover",
+          "JCB",
+          "RuPay",
+          "Other"
+        ]
+      },
+      {
+        "key": "bank_name",
+        "label": "Bank / issuer",
+        "type": "text"
+      },
+      {
+        "key": "cardholder",
+        "label": "Name on card",
+        "type": "text"
+      },
+      {
+        "key": "card_number",
+        "label": "Card number",
+        "type": "secret"
+      },
+      {
+        "key": "last4",
+        "label": "Last 4 digits",
+        "type": "text"
+      },
+      {
+        "key": "credit_limit",
+        "label": "Credit limit",
+        "type": "number"
+      },
+      {
+        "key": "statement_day",
+        "label": "Statement day of month",
+        "type": "number"
+      },
+      {
+        "key": "payment_due_day",
+        "label": "Payment due day of month",
+        "type": "number"
+      },
+      {
+        "key": "linked_account",
+        "label": "Linked account",
+        "type": "text"
+      },
+      {
+        "key": "helpline",
+        "label": "Card helpline (lost or stolen)",
+        "type": "phone"
+      }
+    ]
+  },
+  {
+    "id": "utility",
+    "key": "utility",
+    "name": "Utility bills",
+    "icon": "bolt",
+    "color": "#BA7517",
+    "sort_order": 18,
+    "expiry_label": "Next due date",
+    "field_schema": [
+      {
+        "key": "utility_type",
+        "label": "Utility",
+        "type": "select",
+        "options": [
+          "Electricity",
+          "Gas",
+          "Water",
+          "Internet",
+          "Mobile",
+          "Landline",
+          "TV / streaming",
+          "Waste",
+          "Rent",
+          "Maintenance / HOA",
+          "Other"
+        ]
+      },
+      {
+        "key": "provider",
+        "label": "Provider",
+        "type": "text"
+      },
+      {
+        "key": "account_number",
+        "label": "Account / customer number",
+        "type": "text"
+      },
+      {
+        "key": "meter_number",
+        "label": "Meter number",
+        "type": "text"
+      },
+      {
+        "key": "address",
+        "label": "Service address",
+        "type": "multiline"
+      },
+      {
+        "key": "billing_cycle",
+        "label": "Billing cycle",
+        "type": "select",
+        "options": [
+          "Monthly",
+          "Every 2 months",
+          "Quarterly",
+          "Yearly"
+        ]
+      },
+      {
+        "key": "usual_amount",
+        "label": "Usual amount",
+        "type": "number"
+      },
+      {
+        "key": "payment_method",
+        "label": "Paid by",
+        "type": "select",
+        "options": [
+          "Auto-debit",
+          "Card",
+          "Bank transfer",
+          "Cash",
+          "App / wallet",
+          "Other"
+        ]
+      },
+      {
+        "key": "helpline",
+        "label": "Helpline",
+        "type": "phone"
+      }
+    ]
+  },
+  {
+    "id": "subscription",
+    "key": "subscription",
+    "name": "Subscriptions",
+    "icon": "autorenew",
+    "color": "#993556",
+    "sort_order": 19,
+    "expiry_label": "Next renewal",
+    "field_schema": [
+      {
+        "key": "service",
+        "label": "Service",
+        "type": "text"
+      },
+      {
+        "key": "plan",
+        "label": "Plan",
+        "type": "text"
+      },
+      {
+        "key": "price",
+        "label": "Price",
+        "type": "number"
+      },
+      {
+        "key": "cycle",
+        "label": "Billing cycle",
+        "type": "select",
+        "options": [
+          "Weekly",
+          "Monthly",
+          "Every 3 months",
+          "Yearly"
+        ]
+      },
+      {
+        "key": "account_email",
+        "label": "Account email",
+        "type": "text"
+      },
+      {
+        "key": "paid_with",
+        "label": "Paid with",
+        "type": "text"
+      }
+    ]
+  },
+  {
+    "id": "membership",
+    "key": "membership",
+    "name": "Memberships and loyalty",
+    "icon": "loyalty",
+    "color": "#D85A30",
+    "sort_order": 125,
+    "expiry_label": "Valid until",
+    "field_schema": [
+      {
+        "key": "organization",
+        "label": "Club / programme",
+        "type": "text"
+      },
+      {
+        "key": "member_number",
+        "label": "Member number",
+        "type": "text"
+      },
+      {
+        "key": "tier",
+        "label": "Tier / level",
+        "type": "text"
+      },
+      {
+        "key": "points",
+        "label": "Points / balance",
+        "type": "number"
+      }
+    ]
+  },
+  {
+    "id": "tax",
+    "key": "tax",
+    "name": "Tax",
+    "icon": "account_balance_wallet",
+    "color": "#5F5E5A",
+    "sort_order": 126,
+    "expiry_label": "Filing deadline",
+    "field_schema": [
+      {
+        "key": "record_type",
+        "label": "Record type",
+        "type": "select",
+        "options": [
+          "Tax return",
+          "Assessment",
+          "Payment receipt",
+          "Tax certificate",
+          "Wealth / asset statement",
+          "Other"
+        ]
+      },
+      {
+        "key": "tax_year",
+        "label": "Tax year",
+        "type": "text"
+      },
+      {
+        "key": "tax_id",
+        "label": "Tax ID",
+        "type": "secret"
+      },
+      {
+        "key": "authority",
+        "label": "Tax office / authority",
+        "type": "text"
+      },
+      {
+        "key": "amount",
+        "label": "Amount",
+        "type": "number"
+      }
+    ]
+  },
+  {
+    "id": "pet",
+    "key": "pet",
+    "name": "Pets",
+    "icon": "pets",
+    "color": "#639922",
+    "sort_order": 127,
+    "expiry_label": "Next vaccination due",
+    "field_schema": [
+      {
+        "key": "pet_name",
+        "label": "Pet's name",
+        "type": "text"
+      },
+      {
+        "key": "species",
+        "label": "Species / breed",
+        "type": "text"
+      },
+      {
+        "key": "record_type",
+        "label": "Record type",
+        "type": "select",
+        "options": [
+          "Vaccination",
+          "Vet visit",
+          "Microchip",
+          "Registration / licence",
+          "Insurance",
+          "Other"
+        ]
+      },
+      {
+        "key": "microchip",
+        "label": "Microchip number",
+        "type": "text"
+      },
+      {
+        "key": "vet",
+        "label": "Vet / clinic",
+        "type": "text"
+      }
+    ]
+  },
+  {
     "id": "bank",
     "key": "bank",
     "name": "Bank accounts",
@@ -249,6 +582,7 @@ const List<Map<String, dynamic>> seedCategories = [
   },
   {
     "id": "vehicle",
+    "expiry_label": "Expiry / due date",
     "key": "vehicle",
     "name": "Vehicle",
     "icon": "directions_car",
@@ -336,6 +670,7 @@ const List<Map<String, dynamic>> seedCategories = [
   },
   {
     "id": "insurance",
+    "expiry_label": "Renewal date",
     "key": "insurance",
     "name": "Insurance",
     "icon": "shield",

@@ -141,7 +141,7 @@ class _RecordScreenState extends ConsumerState<RecordScreen> {
         ]),
         if (r.expiryDate != null) ...[
           const SizedBox(height: 16),
-          _ExpiryCard(record: r),
+          _ExpiryCard(record: r, category: cat),
         ],
         SectionLabel(
           'Details',
@@ -206,21 +206,24 @@ class _RecordScreenState extends ConsumerState<RecordScreen> {
 }
 
 class _ExpiryCard extends StatelessWidget {
-  const _ExpiryCard({required this.record});
+  const _ExpiryCard({required this.record, this.category});
   final VaultRecord record;
+  final Category? category;
 
   @override
   Widget build(BuildContext context) {
     final d = record.daysLeft!;
+    final verb = category?.dateVerb ?? 'Expires';
+    final due = verb == 'Due';
     final (tone, icon, title) = d < 0
-        ? (Tone.bad, Icons.error_rounded, 'Expired ${-d} ${-d == 1 ? 'day' : 'days'} ago')
+        ? (Tone.bad, Icons.error_rounded, due ? 'Overdue by ${-d} ${-d == 1 ? 'day' : 'days'}' : 'Expired ${-d} ${-d == 1 ? 'day' : 'days'} ago')
         : d == 0
-            ? (Tone.bad, Icons.error_rounded, 'Expires today')
+            ? (Tone.bad, Icons.error_rounded, '$verb today')
             : d <= 30
-                ? (Tone.warn, Icons.schedule_rounded, 'Expires in $d ${d == 1 ? 'day' : 'days'}')
-                : (Tone.good, Icons.verified_rounded, 'Valid');
+                ? (Tone.warn, Icons.schedule_rounded, '$verb in $d ${d == 1 ? 'day' : 'days'}')
+                : (Tone.good, Icons.verified_rounded, due ? 'Next due ${fmtDate(record.expiryDate)}' : 'Valid');
     final reminders = record.remindDays.isEmpty ? 'No reminders' : 'Reminders ${record.remindDays.map((x) => '${x}d').join(', ')} before';
-    return NoticeBanner(icon: icon, tone: tone, title: title, subtitle: 'Expiry date ${fmtDate(record.expiryDate)}  ·  $reminders');
+    return NoticeBanner(icon: icon, tone: tone, title: title, subtitle: '${category?.expiryLabel ?? 'Expiry date'} ${fmtDate(record.expiryDate)}  ·  $reminders');
   }
 }
 

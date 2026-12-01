@@ -99,6 +99,18 @@ class Category {
   final List<FieldDef> fields;
   final int sortOrder;
 
+  /// What the record's main date means here: "Card expiry", "Next due date"…
+  final String expiryLabel;
+
+  /// Short verb for lists and alerts: "Due", "Renews", "Expires".
+  String get dateVerb {
+    final l = expiryLabel.toLowerCase();
+    if (l.contains('due') || l.contains('deadline')) return 'Due';
+    if (l.contains('renew')) return 'Renews';
+    if (l.contains('valid')) return 'Valid until';
+    return 'Expires';
+  }
+
   const Category({
     required this.id,
     required this.key,
@@ -107,6 +119,7 @@ class Category {
     required this.color,
     required this.fields,
     required this.sortOrder,
+    this.expiryLabel = 'Expiry date',
   });
 
   factory Category.fromMap(Map<String, dynamic> m) => Category(
@@ -116,6 +129,7 @@ class Category {
         icon: m['icon'] as String,
         color: m['color'] as String,
         sortOrder: (m['sort_order'] as num).toInt(),
+        expiryLabel: (m['expiry_label'] as String?) ?? 'Expiry date',
         fields: ((m['field_schema'] as List?) ?? const [])
             .map((e) => FieldDef.fromMap(Map<String, dynamic>.from(e as Map)))
             .toList(),

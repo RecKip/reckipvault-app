@@ -301,11 +301,11 @@ class _RecordFormScreenState extends ConsumerState<RecordFormScreen> {
                   Row(children: [
                     Expanded(child: DateField(label: 'Issue date', value: _issue, onChanged: (d) => setState(() => _issue = d))),
                     const SizedBox(width: 12),
-                    Expanded(child: DateField(label: 'Expiry date', value: _expiry, onChanged: (d) => setState(() => _expiry = d))),
+                    Expanded(child: DateField(label: cat.expiryLabel, value: _expiry, onChanged: (d) => setState(() => _expiry = d))),
                   ]),
                   if (_expiry != null)
                     Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-                      Text('Remind me before it expires', style: TextStyle(color: c.muted, fontSize: 13)),
+                      Text(cat.dateVerb == 'Expires' ? 'Remind me before it expires' : 'Remind me before: ${cat.expiryLabel.toLowerCase()}', style: TextStyle(color: c.muted, fontSize: 13)),
                       const SizedBox(height: 8),
                       Wrap(spacing: 6, runSpacing: 6, children: [
                         for (final d in _reminderChoices)
@@ -395,6 +395,12 @@ class _RecordFormScreenState extends ConsumerState<RecordFormScreen> {
         'education' => 'BS Computer Science degree',
         'bank' => 'Main current account',
         'phone' => 'Personal mobile',
+        'card' => 'Visa debit card',
+        'utility' => 'Electricity bill',
+        'subscription' => 'Netflix',
+        'membership' => 'Gym membership',
+        'tax' => 'Tax return 2026',
+        'pet' => 'Rabies vaccination',
         _ => 'Give it a short name',
       };
 }

@@ -94,9 +94,10 @@ class _RemindersScreenState extends ConsumerState<RemindersScreen> {
             child: SegmentedButton<_Filter>(
               segments: const [
                 ButtonSegment(value: _Filter.all, label: Text('All')),
-                ButtonSegment(value: _Filter.documents, label: Text('Documents'), icon: Icon(Icons.badge_outlined)),
-                ButtonSegment(value: _Filter.notes, label: Text('Notes'), icon: Icon(Icons.sticky_note_2_outlined)),
+                ButtonSegment(value: _Filter.documents, label: Text('Documents')),
+                ButtonSegment(value: _Filter.notes, label: Text('Notes')),
               ],
+              showSelectedIcon: false,
               selected: {_filter},
               onSelectionChanged: (s) => setState(() => _filter = s.first),
             ),
@@ -130,7 +131,7 @@ class _RecordRow extends ConsumerWidget {
     return AppRow(
       leading: CategoryIcon(category: cat),
       title: record.title,
-      subtitle: [record.profileName, 'Expires ${fmtDate(record.expiryDate)}'].whereType<String>().join('  ·  '),
+      subtitle: [record.profileName, '${cat?.dateVerb ?? 'Expires'} ${fmtShort(record.expiryDate)}'].whereType<String>().join('  ·  '),
       trailing: ExpiryBadge(record: record, dense: true),
       onTap: () => context.push('/records/${record.id}'),
     );
@@ -148,7 +149,7 @@ class _NoteRow extends ConsumerWidget {
     return AppRow(
       leading: const IconTile(icon: Icons.alarm_rounded),
       title: note.displayTitle,
-      subtitle: [note.profileName, '${fmtDate(when)}, ${DateFormat.jm().format(when)}'].whereType<String>().join('  ·  '),
+      subtitle: [note.profileName, '${fmtShort(when)}, ${DateFormat.jm().format(when)}'].whereType<String>().join('  ·  '),
       titleColor: overdue ? context.c.bad : null,
       trailing: IconButton(
         tooltip: 'Mark done',

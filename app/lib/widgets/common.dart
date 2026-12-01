@@ -11,6 +11,12 @@ import 'ui.dart';
 final dateFmt = DateFormat.yMMMd();
 String fmtDate(DateTime? d) => d == null ? '—' : dateFmt.format(d);
 
+/// Compact date for lists: "Dec 25" this year, "Feb 14, 2027" otherwise.
+String fmtShort(DateTime? d) {
+  if (d == null) return '—';
+  return d.year == DateTime.now().year ? DateFormat.MMMd().format(d) : DateFormat.yMMMd().format(d);
+}
+
 /// Renders loading / error / data for an AsyncValue.
 class AsyncView<T> extends StatelessWidget {
   const AsyncView({super.key, required this.value, required this.builder, this.onRetry});
@@ -134,7 +140,7 @@ class RecordTile extends ConsumerWidget {
     final cat = ref.watch(categoryByIdProvider)[record.categoryId];
     final subtitle = [
       if (showPerson && record.profileName != null) record.profileName!,
-      if (record.expiryDate != null) 'Expires ${fmtDate(record.expiryDate)}' else cat?.name ?? '',
+      if (record.expiryDate != null) '${cat?.dateVerb ?? 'Expires'} ${fmtShort(record.expiryDate)}' else cat?.name ?? '',
     ].where((s) => s.isNotEmpty).join('  ·  ');
     return AppRow(
       leading: CategoryIcon(category: cat),
