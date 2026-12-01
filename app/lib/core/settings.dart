@@ -115,4 +115,12 @@ class Settings extends ChangeNotifier {
   }
 }
 
-final settingsProvider = ChangeNotifierProvider<Settings>((ref) => Settings.instance);
+/// Rebuilds watchers when settings change. Settings is an app-wide singleton,
+/// so the provider listens to it instead of owning (and disposing) it.
+final settingsProvider = Provider<Settings>((ref) {
+  final s = Settings.instance;
+  void changed() => ref.notifyListeners();
+  s.addListener(changed);
+  ref.onDispose(() => s.removeListener(changed));
+  return s;
+});
