@@ -106,7 +106,6 @@ class _RemindersScreenState extends ConsumerState<RemindersScreen> {
           const PageHeader(title: 'Reminders'),
           const SizedBox(height: 14),
           _filterBar(),
-          ),
           if (items.isEmpty)
             const EmptyState(
               icon: Icons.event_available_outlined,

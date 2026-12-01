@@ -176,7 +176,6 @@ class _BackupScreenState extends ConsumerState<BackupScreen> {
                 style: theme.textTheme.bodySmall?.copyWith(color: theme.colorScheme.onSurfaceVariant),
               ),
             ],
-          ),
         ),
       ),
     );
