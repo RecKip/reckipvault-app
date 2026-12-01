@@ -537,7 +537,7 @@ class _OwnerPicker extends ConsumerWidget {
                       Padding(
                         padding: const EdgeInsets.symmetric(horizontal: 4),
                         child: Text(
-                          p.id == meId ? 'Me' : p.fullName.split(' ').first,
+                          p.id == meId ? 'Me' : (p.isGroup ? p.fullName : p.fullName.split(' ').first),
                           maxLines: 1,
                           overflow: TextOverflow.ellipsis,
                           style: TextStyle(fontSize: 12.5, fontWeight: p.id == selected ? FontWeight.w600 : FontWeight.w500),
