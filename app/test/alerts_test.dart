@@ -13,7 +13,7 @@ VaultRecord _rec(String title, DateTime? expiry, List<int> days) => VaultRecord(
       isSensitive: false,
       updatedAt: DateTime(2026),
       expiryDate: expiry,
-      profileName: 'Fahad',
+      profileName: 'Alex',
     );
 
 Note _note(String title, DateTime? at, {bool done = false}) => Note(
@@ -42,26 +42,26 @@ void main() {
       DateTime(2026, 12, 30, 9),
       DateTime(2026, 12, 31, 9),
     ]);
-    expect(alerts.first.title, 'Passport (Fahad) expires in 7 days');
-    expect(alerts[1].title, 'Passport (Fahad) expires tomorrow');
+    expect(alerts.first.title, 'Passport (Alex) expires in 7 days');
+    expect(alerts[1].title, 'Passport (Alex) expires tomorrow');
     expect(alerts.first.route, '/records/Passport');
   });
 
   test('note reminders: future and not done only, sorted with expiries', () {
     final alerts = upcomingAlerts(
-      records: [_rec('CNIC', DateTime(2026, 12, 10), [7])],
+      records: [_rec('ID card', DateTime(2026, 12, 10), [7])],
       notes: [
-        _note('Token tax', DateTime(2026, 12, 2, 10)),
+        _note('Road tax', DateTime(2026, 12, 2, 10)),
         _note('Old', DateTime(2026, 11, 30, 10)),
         _note('Handled', DateTime(2026, 12, 5, 10), done: true),
       ],
       now: now,
     );
     expect(alerts.map((a) => a.title).toList(), [
-      'Token tax',
-      'CNIC (Fahad) expires in 7 days',
-      'CNIC (Fahad) expires today',
+      'Road tax',
+      'ID card (Alex) expires in 7 days',
+      'ID card (Alex) expires today',
     ]);
-    expect(alerts.first.route, '/notes/Token tax');
+    expect(alerts.first.route, '/notes/Road tax');
   });
 }

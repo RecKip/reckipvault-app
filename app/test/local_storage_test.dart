@@ -27,7 +27,7 @@ void main() {
     final atts = AttachmentsRepository();
     final notes = NotesRepository();
 
-    final p = await people.create(Profile.editable(fullName: 'Fahad Raza', relationship: 'Self'));
+    final p = await people.create(Profile.editable(fullName: 'Alex Morgan', relationship: 'Self'));
     final soon = DateTime.now().add(const Duration(days: 10));
     final r = await records.create(VaultRecord.editable(
       profileId: p.id,
@@ -36,7 +36,7 @@ void main() {
       fields: {'document_type': 'Passport', 'number': 'AB1234567'},
       expiryDate: DateTime(soon.year, soon.month, soon.day),
     ));
-    expect(r.profileName, 'Fahad Raza');
+    expect(r.profileName, 'Alex Morgan');
     expect((await records.expiring()).map((e) => e.title), ['Passport']);
     expect((await records.search('ab1234')).length, 1, reason: 'search matches field values');
 
@@ -54,7 +54,7 @@ void main() {
   });
 
   test('backup and restore keep everything, including files', () async {
-    final p = await ProfilesRepository().create(Profile.editable(fullName: 'Ammi'));
+    final p = await ProfilesRepository().create(Profile.editable(fullName: 'Rose Morgan'));
     final r = await RecordsRepository().create(VaultRecord.editable(
       profileId: p.id, categoryId: 'medical', title: 'Lab report', fields: const {}));
     await AttachmentsRepository().upload(record: r, fileName: 'lab.jpg', bytes: Uint8List.fromList([9, 8, 7]));

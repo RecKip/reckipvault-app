@@ -1,30 +1,30 @@
 {
   // Hero: switching tabs in the family file shows that person's records.
   const people = [
-    { name: 'Fahad Raza', initials: 'FR', rel: 'Self, blood group B+', color: '#534AB7', docs: [
-      ['National ID (CNIC)', 'ok', 'Valid to Mar 2031'],
+    { name: 'Alex Morgan', initials: 'AM', rel: 'Self, blood group B+', color: '#534AB7', docs: [
+      ['National ID card', 'ok', 'Valid to Mar 2031'],
       ['Passport', 'soon', 'Expires in 24 days'],
       ['Driving licence', 'ok', 'Valid to Aug 2028'],
-      ['Car registration', 'late', 'Token tax overdue'],
-      ['Lab report, Chughtai', 'none', '2 files'],
+      ['Car registration', 'late', 'Road tax overdue'],
+      ['Blood test results', 'none', '2 files'],
     ] },
-    { name: 'Ayesha Fahad', initials: 'AF', rel: 'Spouse, blood group O+', color: '#0F6E56', docs: [
-      ['National ID (CNIC)', 'ok', 'Valid to Jan 2033'],
+    { name: 'Sam Morgan', initials: 'SM', rel: 'Spouse, blood group O+', color: '#0F6E56', docs: [
+      ['National ID card', 'ok', 'Valid to Jan 2033'],
       ['Passport', 'ok', 'Valid to Jun 2029'],
       ['Driving licence', 'soon', 'Expires 2 Mar'],
       ['Health insurance', 'ok', 'Valid to Dec 2027'],
-      ['Nikah nama', 'none', '1 file'],
+      ['Marriage certificate', 'none', '1 file'],
     ] },
-    { name: 'Zara', initials: 'Z', rel: 'Daughter, blood group B+', color: '#D85A30', docs: [
-      ['B-Form', 'none', '1 file'],
-      ['Vaccination card', 'soon', 'Next dose 28 Dec'],
+    { name: 'Mia Morgan', initials: 'MM', rel: 'Daughter, blood group B+', color: '#D85A30', docs: [
       ['Birth certificate', 'none', '2 files'],
+      ['Vaccination card', 'soon', 'Next dose 28 Dec'],
+      ['Passport', 'ok', 'Valid to Apr 2030'],
       ['Pediatric visit', 'none', '14 Nov, 2 files'],
     ] },
-    { name: 'Ammi', initials: 'A', rel: 'Mother, blood group A+', color: '#185FA5', docs: [
-      ['National ID (CNIC)', 'late', 'Expired in October'],
+    { name: 'Rose Morgan', initials: 'RM', rel: 'Grandma, blood group A+', color: '#185FA5', docs: [
+      ['National ID card', 'late', 'Expired in October'],
       ['Health insurance', 'soon', 'Renews 14 Feb'],
-      ['Prescription, Dr. Saleem', 'none', '3 files'],
+      ['Prescriptions', 'none', '3 files'],
       ['Blood pressure log', 'none', 'Note'],
     ] },
   ];

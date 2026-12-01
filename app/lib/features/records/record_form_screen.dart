@@ -51,7 +51,7 @@ class _RecordFormScreenState extends ConsumerState<RecordFormScreen> {
     final t = widget.presetType;
     if (t != null && t.isNotEmpty) {
       _values['document_type'] = t;
-      _title.text = t == 'National ID (CNIC)' ? 'CNIC' : t;
+      _title.text = t;
     }
   }
 
@@ -271,11 +271,11 @@ class _RecordFormScreenState extends ConsumerState<RecordFormScreen> {
 
   String _titleHint(String key) => switch (key) {
         'identity' => 'National ID card',
-        'medical' => 'Blood test — Chughtai Lab',
+        'medical' => 'Blood test results',
         'driving' => 'Driving licence',
         'vehicle' => 'Registration book',
-        'insurance' => 'Health insurance 2027',
-        'travel' => 'UAE visit visa',
+        'insurance' => 'Health insurance',
+        'travel' => 'Work visa',
         'education' => 'BS Computer Science degree',
         _ => 'Give it a short name',
       };

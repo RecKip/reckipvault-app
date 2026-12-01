@@ -1,7 +1,7 @@
 #!/usr/bin/env python3
 """Apply RecKip's native settings to the Android / iOS / web folders.
 
-Run from app/ after `flutter create --platforms=android,ios,web --org com.integrow --project-name reckip .`
+Run from app/ after `flutter create --platforms=android,ios,web --org app --project-name reckip .`
 Safe to run repeatedly: every change checks whether it's already there.
 """
 import glob

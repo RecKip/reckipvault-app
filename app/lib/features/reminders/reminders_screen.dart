@@ -103,7 +103,7 @@ class _RemindersScreenState extends ConsumerState<RemindersScreen> {
             const EmptyState(
               icon: Icons.event_available_outlined,
               title: 'No reminders yet',
-              body: 'Add an expiry date to a passport, CNIC or licence, or add a reminder for anything else.',
+              body: 'Add an expiry date to a passport, ID card or licence, or add a reminder for anything else.',
             ),
           for (final e in groups.entries)
             if (e.value.isNotEmpty) ...[

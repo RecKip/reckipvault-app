@@ -1,7 +1,7 @@
 -- System categories (owner_id = null) with their field templates.
 insert into public.categories (owner_id, key, name, icon, color, sort_order, field_schema) values
 (null, 'identity', 'Identity', 'badge', '#534AB7', 10, '[
-  {"key":"document_type","label":"Document type","type":"select","options":["National ID (CNIC)","Passport","B-Form","NICOP","Birth certificate","Domicile","Other"]},
+  {"key":"document_type","label":"Document type","type":"select","options":["National ID card","Passport","Birth certificate","Residence permit","Tax or social security ID","Voter ID","Other"]},
   {"key":"number","label":"Document number","type":"secret"},
   {"key":"issuing_authority","label":"Issuing authority","type":"text"},
   {"key":"place_of_issue","label":"Place of issue","type":"text"}
@@ -20,7 +20,7 @@ insert into public.categories (owner_id, key, name, icon, color, sort_order, fie
   {"key":"international","label":"International licence","type":"select","options":["No","Yes"]}
 ]'),
 (null, 'vehicle', 'Vehicle', 'directions_car', '#0F6E56', 40, '[
-  {"key":"record_type","label":"Record type","type":"select","options":["Registration","Token tax","Insurance","Service","Fitness certificate","Purchase","Other"]},
+  {"key":"record_type","label":"Record type","type":"select","options":["Registration","Road tax","Insurance","Service","Inspection","Purchase","Other"]},
   {"key":"make_model","label":"Make and model","type":"text"},
   {"key":"year","label":"Model year","type":"number"},
   {"key":"registration_number","label":"Registration number","type":"text"},
@@ -29,7 +29,7 @@ insert into public.categories (owner_id, key, name, icon, color, sort_order, fie
   {"key":"odometer","label":"Odometer (km)","type":"number"}
 ]'),
 (null, 'family', 'Family', 'family_restroom', '#993556', 50, '[
-  {"key":"record_type","label":"Record type","type":"select","options":["Family registration certificate","Marriage certificate","Nikah nama","Divorce papers","Guardianship","Other"]},
+  {"key":"record_type","label":"Record type","type":"select","options":["Marriage certificate","Family registration","Divorce papers","Adoption papers","Guardianship","Other"]},
   {"key":"reference_number","label":"Reference number","type":"text"},
   {"key":"authority","label":"Issuing authority","type":"text"}
 ]'),

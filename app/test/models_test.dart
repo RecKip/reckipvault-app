@@ -3,8 +3,8 @@ import 'package:reckip/models/models.dart';
 
 void main() {
   test('Profile initials', () {
-    final p = Profile.fromMap({'id': '1', 'owner_id': 'u', 'full_name': 'Fahad  Raza'});
-    expect(p.initials, 'FR');
+    final p = Profile.fromMap({'id': '1', 'owner_id': 'u', 'full_name': 'Alex  Morgan'});
+    expect(p.initials, 'AM');
   });
 
   test('VaultRecord parses joined profile name and days left', () {
@@ -20,9 +20,9 @@ void main() {
       'remind_days': [30, 7, 1],
       'is_sensitive': true,
       'updated_at': DateTime.now().toIso8601String(),
-      'profiles': {'full_name': 'Fahad Raza'},
+      'profiles': {'full_name': 'Alex Morgan'},
     });
-    expect(r.profileName, 'Fahad Raza');
+    expect(r.profileName, 'Alex Morgan');
     expect(r.daysLeft, 10);
     expect(r.remindDays, [30, 7, 1]);
   });

@@ -50,7 +50,7 @@ class _SearchScreenState extends ConsumerState<SearchScreen> {
       appBar: AppBar(
         title: TextField(
           autofocus: true,
-          decoration: const InputDecoration(hintText: 'Passport, lab report, token tax…', border: InputBorder.none),
+          decoration: const InputDecoration(hintText: 'Passport, lab report, insurance…', border: InputBorder.none),
           onChanged: _onChanged,
         ),
         bottom: _loading

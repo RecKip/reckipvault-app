@@ -58,7 +58,7 @@ export function buildVCard(c: BusinessCard): string {
 
 // ---------------------------------------------------------------- Apple
 export interface AppleConfig {
-  passTypeIdentifier: string; // pass.com.integrow.reckip.card
+  passTypeIdentifier: string; // e.g. pass.app.reckip.card
   teamIdentifier: string; // 10-char Apple team id
   organizationName: string; // shown on the lock screen
   signerCertPem: string; // Pass Type ID certificate (PEM)

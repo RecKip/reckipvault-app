@@ -8,7 +8,7 @@ One Flutter codebase that runs as a website and as Android and iPhone apps. Same
 - **People**: you, spouse, children, parents… with date of birth, blood group and an emergency contact.
 - **Records** in 13 categories (Identity, Medical, Driving, Vehicle, Family, Insurance, Travel, Education, Employment, Property, Warranties, Legal, Other), each with its own fields, so a passport asks for its number and a lab report for the doctor. Issue and expiry dates. Sensitive numbers are masked until you tap to reveal.
 - **Attachments**: any file (photos, PDF, Word, Excel) or a camera photo, stored on the device. Images open in an in-app viewer; other files open through the share sheet (phones) or download (web).
-- **Key documents** card on Home: each person's CNIC, passport and licence in green, amber or red.
+- **Key documents** card on Home: each person's national ID card, passport and licence in green, amber or red.
 - **Reminders tab**: every expiry and custom reminder, grouped Overdue / Next 30 days / Next 3 months / Later.
 - **Phone notifications** at 9:00 on chosen days before expiry (90/60/30/14/7/1) and on the day, plus note reminders at their exact time.
 - **Notes**: private or about a person, pin, colour, search, optional reminder date and time.
@@ -34,7 +34,7 @@ The native `android/`, `ios/` and `web/` folders aren't committed: each build ru
 ## Run locally
 ```bash
 cd app
-flutter create --platforms=android,ios,web --org com.integrow --project-name reckip .
+flutter create --platforms=android,ios,web --org app --project-name reckip .
 python3 tool/prepare_platforms.py
 flutter pub get && dart run flutter_launcher_icons
 flutter run              # phone or emulator

@@ -14,12 +14,12 @@ const List<Map<String, dynamic>> seedCategories = [
         "label": "Document type",
         "type": "select",
         "options": [
-          "National ID (CNIC)",
+          "National ID card",
           "Passport",
-          "B-Form",
-          "NICOP",
           "Birth certificate",
-          "Domicile",
+          "Residence permit",
+          "Tax or social security ID",
+          "Voter ID",
           "Other"
         ]
       },
@@ -133,10 +133,10 @@ const List<Map<String, dynamic>> seedCategories = [
         "type": "select",
         "options": [
           "Registration",
-          "Token tax",
+          "Road tax",
           "Insurance",
           "Service",
-          "Fitness certificate",
+          "Inspection",
           "Purchase",
           "Other"
         ]
@@ -186,10 +186,10 @@ const List<Map<String, dynamic>> seedCategories = [
         "label": "Record type",
         "type": "select",
         "options": [
-          "Family registration certificate",
           "Marriage certificate",
-          "Nikah nama",
+          "Family registration",
           "Divorce papers",
+          "Adoption papers",
           "Guardianship",
           "Other"
         ]

@@ -160,7 +160,7 @@ class _NoteEditorScreenState extends ConsumerState<NoteEditorScreen> {
             textCapitalization: TextCapitalization.sentences,
             style: theme.textTheme.titleLarge,
             decoration: InputDecoration(
-              hintText: widget.withReminder ? 'Pay token tax, renew passport…' : 'Title',
+              hintText: widget.withReminder ? 'Renew car insurance, book a dentist…' : 'Title',
               border: InputBorder.none,
             ),
           ),

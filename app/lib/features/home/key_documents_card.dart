@@ -7,7 +7,7 @@ import '../../models/models.dart';
 import '../../widgets/common.dart';
 
 /// The documents people most often need to renew, per person:
-/// CNIC, passport and driving licence — with expiry status at a glance.
+/// national ID card, passport and driving licence — with expiry status at a glance.
 class KeyDocumentsCard extends ConsumerWidget {
   const KeyDocumentsCard({super.key});
 
@@ -39,9 +39,9 @@ class KeyDocumentsCard extends ConsumerWidget {
                     const SizedBox(height: 6),
                     Wrap(spacing: 6, runSpacing: 6, children: [
                       _DocChip(
-                        label: 'CNIC',
-                        record: _latest(records, p.id, identity, 'National ID (CNIC)'),
-                        addRoute: '/profiles/${p.id}/records/new?category=$identity&type=${Uri.encodeQueryComponent('National ID (CNIC)')}',
+                        label: 'ID card',
+                        record: _latest(records, p.id, identity, 'National ID card'),
+                        addRoute: '/profiles/${p.id}/records/new?category=$identity&type=${Uri.encodeQueryComponent('National ID card')}',
                       ),
                       _DocChip(
                         label: 'Passport',

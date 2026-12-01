@@ -8,19 +8,19 @@ void main() {
       id: 'c',
       profileId: 'p',
       label: 'Work',
-      fullName: 'Fahad Raza',
-      jobTitle: 'VP, Salesforce Center of Excellence',
-      company: 'Integrow',
-      mobile: '+92 300 1234567',
-      email: 'fahad@integrow.com',
+      fullName: 'Alex Morgan',
+      jobTitle: 'Head of Product, Mobile',
+      company: 'Northwind',
+      mobile: '+1 555 010 0100',
+      email: 'alex@example.com',
       phone: '  ',
       themeColor: '#1F2A44',
       textColor: '#FFFFFF',
     );
     final v = buildVCard(c).split('\r\n');
     expect(v.first, 'BEGIN:VCARD');
-    expect(v, contains('N:Raza;Fahad;;;'));
-    expect(v, contains(r'TITLE:VP\, Salesforce Center of Excellence'));
+    expect(v, contains('N:Morgan;Alex;;;'));
+    expect(v, contains(r'TITLE:Head of Product\, Mobile'));
     expect(v.where((l) => l.startsWith('TEL;TYPE=WORK')), isEmpty);
     expect(v.last, 'END:VCARD');
   });
