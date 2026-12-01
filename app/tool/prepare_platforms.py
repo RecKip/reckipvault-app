@@ -99,6 +99,9 @@ def app_gradle(t):
 
 edit("android/app/build.gradle.kts", app_gradle)
 
+edit("android/build.gradle.kts", lambda t: once(t, "plugin_sdk.gradle",
+     lambda s: 'apply(from = "../tool/plugin_sdk.gradle")\n\n' + s))
+
 # ---------------------------------------------------------------- iOS
 def plist(t):
     t = re.sub(r"(<key>CFBundleDisplayName</key>\s*<string>)[^<]*(</string>)", r"\1RecKip\2", t)
