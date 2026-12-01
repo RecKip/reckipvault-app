@@ -1,0 +1,476 @@
+// Built-in record categories and their field templates.
+// (Same list as supabase/migrations/20261124000002_seed_categories.sql.)
+const List<Map<String, dynamic>> seedCategories = [
+  {
+    "id": "identity",
+    "key": "identity",
+    "name": "Identity",
+    "icon": "badge",
+    "color": "#534AB7",
+    "sort_order": 10,
+    "field_schema": [
+      {
+        "key": "document_type",
+        "label": "Document type",
+        "type": "select",
+        "options": [
+          "National ID (CNIC)",
+          "Passport",
+          "B-Form",
+          "NICOP",
+          "Birth certificate",
+          "Domicile",
+          "Other"
+        ]
+      },
+      {
+        "key": "number",
+        "label": "Document number",
+        "type": "secret"
+      },
+      {
+        "key": "issuing_authority",
+        "label": "Issuing authority",
+        "type": "text"
+      },
+      {
+        "key": "place_of_issue",
+        "label": "Place of issue",
+        "type": "text"
+      }
+    ]
+  },
+  {
+    "id": "medical",
+    "key": "medical",
+    "name": "Medical",
+    "icon": "medical_services",
+    "color": "#D85A30",
+    "sort_order": 20,
+    "field_schema": [
+      {
+        "key": "record_type",
+        "label": "Record type",
+        "type": "select",
+        "options": [
+          "Doctor visit",
+          "Prescription",
+          "Lab report",
+          "Vaccination",
+          "Allergy",
+          "Surgery",
+          "Scan / X-ray",
+          "Other"
+        ]
+      },
+      {
+        "key": "doctor",
+        "label": "Doctor",
+        "type": "text"
+      },
+      {
+        "key": "hospital",
+        "label": "Hospital / clinic",
+        "type": "text"
+      },
+      {
+        "key": "diagnosis",
+        "label": "Diagnosis / summary",
+        "type": "multiline"
+      },
+      {
+        "key": "medications",
+        "label": "Medications",
+        "type": "multiline"
+      }
+    ]
+  },
+  {
+    "id": "driving",
+    "key": "driving",
+    "name": "Driving",
+    "icon": "drive_eta",
+    "color": "#185FA5",
+    "sort_order": 30,
+    "field_schema": [
+      {
+        "key": "licence_number",
+        "label": "Licence number",
+        "type": "secret"
+      },
+      {
+        "key": "licence_class",
+        "label": "Licence class",
+        "type": "text"
+      },
+      {
+        "key": "issuing_authority",
+        "label": "Issuing authority",
+        "type": "text"
+      },
+      {
+        "key": "international",
+        "label": "International licence",
+        "type": "select",
+        "options": [
+          "No",
+          "Yes"
+        ]
+      }
+    ]
+  },
+  {
+    "id": "vehicle",
+    "key": "vehicle",
+    "name": "Vehicle",
+    "icon": "directions_car",
+    "color": "#0F6E56",
+    "sort_order": 40,
+    "field_schema": [
+      {
+        "key": "record_type",
+        "label": "Record type",
+        "type": "select",
+        "options": [
+          "Registration",
+          "Token tax",
+          "Insurance",
+          "Service",
+          "Fitness certificate",
+          "Purchase",
+          "Other"
+        ]
+      },
+      {
+        "key": "make_model",
+        "label": "Make and model",
+        "type": "text"
+      },
+      {
+        "key": "year",
+        "label": "Model year",
+        "type": "number"
+      },
+      {
+        "key": "registration_number",
+        "label": "Registration number",
+        "type": "text"
+      },
+      {
+        "key": "chassis_number",
+        "label": "Chassis number",
+        "type": "secret"
+      },
+      {
+        "key": "engine_number",
+        "label": "Engine number",
+        "type": "secret"
+      },
+      {
+        "key": "odometer",
+        "label": "Odometer (km)",
+        "type": "number"
+      }
+    ]
+  },
+  {
+    "id": "family",
+    "key": "family",
+    "name": "Family",
+    "icon": "family_restroom",
+    "color": "#993556",
+    "sort_order": 50,
+    "field_schema": [
+      {
+        "key": "record_type",
+        "label": "Record type",
+        "type": "select",
+        "options": [
+          "Family registration certificate",
+          "Marriage certificate",
+          "Nikah nama",
+          "Divorce papers",
+          "Guardianship",
+          "Other"
+        ]
+      },
+      {
+        "key": "reference_number",
+        "label": "Reference number",
+        "type": "text"
+      },
+      {
+        "key": "authority",
+        "label": "Issuing authority",
+        "type": "text"
+      }
+    ]
+  },
+  {
+    "id": "insurance",
+    "key": "insurance",
+    "name": "Insurance",
+    "icon": "shield",
+    "color": "#3B6D11",
+    "sort_order": 60,
+    "field_schema": [
+      {
+        "key": "insurance_type",
+        "label": "Type",
+        "type": "select",
+        "options": [
+          "Health",
+          "Life",
+          "Vehicle",
+          "Home",
+          "Travel",
+          "Other"
+        ]
+      },
+      {
+        "key": "provider",
+        "label": "Provider",
+        "type": "text"
+      },
+      {
+        "key": "policy_number",
+        "label": "Policy number",
+        "type": "secret"
+      },
+      {
+        "key": "coverage",
+        "label": "Coverage",
+        "type": "text"
+      },
+      {
+        "key": "premium",
+        "label": "Premium",
+        "type": "number"
+      },
+      {
+        "key": "helpline",
+        "label": "Helpline",
+        "type": "phone"
+      }
+    ]
+  },
+  {
+    "id": "travel",
+    "key": "travel",
+    "name": "Travel",
+    "icon": "flight",
+    "color": "#378ADD",
+    "sort_order": 70,
+    "field_schema": [
+      {
+        "key": "record_type",
+        "label": "Record type",
+        "type": "select",
+        "options": [
+          "Visa",
+          "Residence permit",
+          "Ticket",
+          "Travel vaccination",
+          "Other"
+        ]
+      },
+      {
+        "key": "country",
+        "label": "Country",
+        "type": "text"
+      },
+      {
+        "key": "reference_number",
+        "label": "Reference number",
+        "type": "secret"
+      },
+      {
+        "key": "entries",
+        "label": "Entries",
+        "type": "select",
+        "options": [
+          "Single",
+          "Multiple"
+        ]
+      }
+    ]
+  },
+  {
+    "id": "education",
+    "key": "education",
+    "name": "Education",
+    "icon": "school",
+    "color": "#7F77DD",
+    "sort_order": 80,
+    "field_schema": [
+      {
+        "key": "qualification",
+        "label": "Qualification",
+        "type": "text"
+      },
+      {
+        "key": "institution",
+        "label": "Institution",
+        "type": "text"
+      },
+      {
+        "key": "year",
+        "label": "Year",
+        "type": "number"
+      },
+      {
+        "key": "grade",
+        "label": "Grade / CGPA",
+        "type": "text"
+      },
+      {
+        "key": "credential_id",
+        "label": "Credential ID",
+        "type": "text"
+      }
+    ]
+  },
+  {
+    "id": "employment",
+    "key": "employment",
+    "name": "Employment",
+    "icon": "work",
+    "color": "#5F5E5A",
+    "sort_order": 90,
+    "field_schema": [
+      {
+        "key": "employer",
+        "label": "Employer",
+        "type": "text"
+      },
+      {
+        "key": "designation",
+        "label": "Designation",
+        "type": "text"
+      },
+      {
+        "key": "record_type",
+        "label": "Record type",
+        "type": "select",
+        "options": [
+          "Contract",
+          "Offer letter",
+          "Experience letter",
+          "Payslip",
+          "Tax certificate",
+          "Other"
+        ]
+      },
+      {
+        "key": "employee_id",
+        "label": "Employee ID",
+        "type": "text"
+      }
+    ]
+  },
+  {
+    "id": "property",
+    "key": "property",
+    "name": "Property",
+    "icon": "home",
+    "color": "#854F0B",
+    "sort_order": 100,
+    "field_schema": [
+      {
+        "key": "record_type",
+        "label": "Record type",
+        "type": "select",
+        "options": [
+          "Registry / title deed",
+          "Rent agreement",
+          "Utility bill",
+          "Property tax",
+          "Map approval",
+          "Other"
+        ]
+      },
+      {
+        "key": "address",
+        "label": "Address",
+        "type": "multiline"
+      },
+      {
+        "key": "reference_number",
+        "label": "Reference number",
+        "type": "text"
+      }
+    ]
+  },
+  {
+    "id": "warranty",
+    "key": "warranty",
+    "name": "Warranties and receipts",
+    "icon": "receipt_long",
+    "color": "#BA7517",
+    "sort_order": 110,
+    "field_schema": [
+      {
+        "key": "product",
+        "label": "Product",
+        "type": "text"
+      },
+      {
+        "key": "store",
+        "label": "Store",
+        "type": "text"
+      },
+      {
+        "key": "price",
+        "label": "Price",
+        "type": "number"
+      },
+      {
+        "key": "serial_number",
+        "label": "Serial number",
+        "type": "text"
+      }
+    ]
+  },
+  {
+    "id": "legal",
+    "key": "legal",
+    "name": "Legal",
+    "icon": "gavel",
+    "color": "#444441",
+    "sort_order": 120,
+    "field_schema": [
+      {
+        "key": "record_type",
+        "label": "Record type",
+        "type": "select",
+        "options": [
+          "Will",
+          "Power of attorney",
+          "Affidavit",
+          "Court document",
+          "Agreement",
+          "Other"
+        ]
+      },
+      {
+        "key": "lawyer",
+        "label": "Lawyer",
+        "type": "text"
+      },
+      {
+        "key": "reference_number",
+        "label": "Reference number",
+        "type": "text"
+      }
+    ]
+  },
+  {
+    "id": "other",
+    "key": "other",
+    "name": "Other",
+    "icon": "folder",
+    "color": "#888780",
+    "sort_order": 999,
+    "field_schema": []
+  }
+];

@@ -20,9 +20,6 @@ jobs:
     environment:
       name: github-pages
       url: ${{ steps.deployment.outputs.page_url }}
-    env:
-      SUPABASE_URL: ${{ secrets.SUPABASE_URL }}
-      SUPABASE_ANON_KEY: ${{ secrets.SUPABASE_ANON_KEY }}
     steps:
       - uses: actions/checkout@v5
 
@@ -35,8 +32,7 @@ jobs:
         working-directory: app
         run: |
           ./tool/ci_prepare.sh
-          flutter build web --release --base-href "/${{ github.event.repository.name }}/app/" \
-            --dart-define-from-file=env.json
+          flutter build web --release --base-href "/${{ github.event.repository.name }}/app/"
 
       - name: Website at the root, web app under /app
         run: |

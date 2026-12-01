@@ -7,7 +7,6 @@ import '../../models/models.dart';
 import '../../widgets/common.dart';
 import '../cards/cards_strip.dart';
 import '../notes/notes_screen.dart';
-import 'share_sheet.dart';
 
 class ProfileScreen extends ConsumerStatefulWidget {
   const ProfileScreen({super.key, required this.profileId});
@@ -75,18 +74,12 @@ class _ProfileScreenState extends ConsumerState<ProfileScreen> {
     return Scaffold(
       appBar: AppBar(
         actions: [
-          if (profile.valueOrNull?.ownerId == currentUserId())
-            IconButton(
-              tooltip: 'Share',
-              icon: const Icon(Icons.person_add_alt),
-              onPressed: () => showShareSheet(context, widget.profileId),
-            ),
           IconButton(
             tooltip: 'Edit',
             icon: const Icon(Icons.edit_outlined),
             onPressed: () => context.push('/profiles/${widget.profileId}/edit'),
           ),
-          if (profile.valueOrNull?.ownerId == currentUserId())
+          if (profile.hasValue)
             IconButton(
               tooltip: 'Delete',
               icon: const Icon(Icons.delete_outline),

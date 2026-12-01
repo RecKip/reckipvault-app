@@ -1,23 +1,17 @@
 import 'dart:typed_data';
 
 import 'package:flutter_riverpod/flutter_riverpod.dart';
-import 'package:supabase_flutter/supabase_flutter.dart';
 
 import '../core/notifications.dart';
 import '../models/models.dart';
 import 'repositories.dart';
 
-final supabaseProvider = Provider<SupabaseClient>((ref) => Supabase.instance.client);
-
-/// Signed-in user id (read fresh each time; auth can change).
-String? currentUserId() => Supabase.instance.client.auth.currentUser?.id;
-
-final profilesRepoProvider = Provider((ref) => ProfilesRepository(ref.watch(supabaseProvider)));
-final categoriesRepoProvider = Provider((ref) => CategoriesRepository(ref.watch(supabaseProvider)));
-final recordsRepoProvider = Provider((ref) => RecordsRepository(ref.watch(supabaseProvider)));
-final attachmentsRepoProvider = Provider((ref) => AttachmentsRepository(ref.watch(supabaseProvider)));
-final notesRepoProvider = Provider((ref) => NotesRepository(ref.watch(supabaseProvider)));
-final cardsRepoProvider = Provider((ref) => CardsRepository(ref.watch(supabaseProvider)));
+final profilesRepoProvider = Provider((ref) => ProfilesRepository());
+final categoriesRepoProvider = Provider((ref) => CategoriesRepository());
+final recordsRepoProvider = Provider((ref) => RecordsRepository());
+final attachmentsRepoProvider = Provider((ref) => AttachmentsRepository());
+final notesRepoProvider = Provider((ref) => NotesRepository());
+final cardsRepoProvider = Provider((ref) => CardsRepository());
 
 final profilesProvider =
     FutureProvider.autoDispose<List<Profile>>((ref) => ref.watch(profilesRepoProvider).list());
@@ -25,8 +19,6 @@ final profilesProvider =
 final profileProvider = FutureProvider.autoDispose
     .family<Profile, String>((ref, id) => ref.watch(profilesRepoProvider).get(id));
 
-final profileSharesProvider = FutureProvider.autoDispose
-    .family<List<ProfileShare>, String>((ref, id) => ref.watch(profilesRepoProvider).shares(id));
 
 final categoriesProvider =
     FutureProvider<List<Category>>((ref) => ref.watch(categoriesRepoProvider).list());

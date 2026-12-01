@@ -13,9 +13,6 @@ jobs:
     defaults:
       run:
         working-directory: app
-    env:
-      SUPABASE_URL: ${{ secrets.SUPABASE_URL }}
-      SUPABASE_ANON_KEY: ${{ secrets.SUPABASE_ANON_KEY }}
     steps:
       - uses: actions/checkout@v5
 
@@ -36,8 +33,7 @@ jobs:
 
       - name: Build iPhone app (unsigned)
         run: |
-          flutter build ios --release --no-codesign --dart-define-from-file=env.json \
-            --build-number=${{ github.run_number }}
+          flutter build ios --release --no-codesign --build-number=${{ github.run_number }}
           mkdir -p Payload
           cp -R build/ios/iphoneos/Runner.app Payload/
           zip -qry RecKip-unsigned.ipa Payload

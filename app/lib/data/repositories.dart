@@ -2,143 +2,176 @@ import 'dart:typed_data';
 
 import 'package:intl/intl.dart';
 import 'package:mime/mime.dart';
-import 'package:supabase_flutter/supabase_flutter.dart';
 import 'package:uuid/uuid.dart';
 
 import '../models/models.dart';
+import 'local_db.dart';
+import 'seed_categories.dart';
 
-const vaultBucket = 'vault';
+const _uuid = Uuid();
+const localOwner = 'local';
+
+class NotFound implements Exception {
+  NotFound(this.what);
+  final String what;
+  @override
+  String toString() => '$what not found. It may have been deleted.';
+}
+
+int _byUpdatedDesc(Map<String, dynamic> a, Map<String, dynamic> b) =>
+    (b['updated_at'] as String).compareTo(a['updated_at'] as String);
+
+/// Adds the person's name to a row that has a profile_id (for lists that
+/// show who a record or note belongs to).
+Map<String, dynamic> _withProfileName(Map<String, dynamic> m) {
+  final pid = m['profile_id'] as String?;
+  if (pid == null) return m;
+  final p = LocalDb.row(LocalDb.profiles, pid);
+  return {...m, 'profile_name': p?['full_name']};
+}
+
+Future<void> _deleteFiles(Iterable<String> paths) async {
+  for (final p in paths) {
+    await LocalDb.files.delete(p);
+  }
+}
 
 class ProfilesRepository {
-  ProfilesRepository(this._db);
-  final SupabaseClient _db;
-
   Future<List<Profile>> list() async {
-    final rows = await _db.from('profiles').select().order('created_at', ascending: true);
+    final rows = LocalDb.rows(LocalDb.profiles)
+      ..sort((a, b) => (a['created_at'] as String).compareTo(b['created_at'] as String));
     return rows.map(Profile.fromMap).toList();
   }
 
-  Future<Profile> get(String id) async =>
-      Profile.fromMap(await _db.from('profiles').select().eq('id', id).single());
+  Future<Profile> get(String id) async {
+    final m = LocalDb.row(LocalDb.profiles, id);
+    if (m == null) throw NotFound('This person');
+    return Profile.fromMap(m);
+  }
 
-  Future<Profile> create(Map<String, dynamic> values) async =>
-      Profile.fromMap(await _db.from('profiles').insert(values).select().single());
+  Future<Profile> create(Map<String, dynamic> values) async {
+    final now = LocalDb.now();
+    final m = {...values, 'id': _uuid.v4(), 'owner_id': localOwner, 'created_at': now, 'updated_at': now};
+    await LocalDb.put(LocalDb.profiles, m);
+    return Profile.fromMap(m);
+  }
 
   Future<void> update(String id, Map<String, dynamic> values) async {
-    await _db.from('profiles').update(values).eq('id', id);
+    final m = LocalDb.row(LocalDb.profiles, id);
+    if (m == null) throw NotFound('This person');
+    await LocalDb.put(LocalDb.profiles, {...m, ...values, 'updated_at': LocalDb.now()});
   }
 
+  /// Deletes the person and everything that belongs to them.
   Future<void> delete(String id) async {
-    // Remove stored files first; DB rows cascade.
-    final files = await _db.from('attachments').select('storage_path').eq('profile_id', id);
-    final paths = files.map((f) => f['storage_path'] as String).toList();
-    if (paths.isNotEmpty) await _db.storage.from(vaultBucket).remove(paths);
-    await _db.from('profiles').delete().eq('id', id);
-  }
-
-  Future<List<ProfileShare>> shares(String profileId) async {
-    final rows = await _db.rpc('profile_share_list', params: {'p_profile_id': profileId}) as List;
-    return rows.map((r) => ProfileShare.fromMap(Map<String, dynamic>.from(r as Map))).toList();
-  }
-
-  Future<void> share(String profileId, String email, String role) async {
-    await _db.rpc('share_profile',
-        params: {'p_profile_id': profileId, 'p_email': email.trim(), 'p_role': role});
-  }
-
-  Future<void> unshare(String profileId, String userId) async {
-    await _db.from('profile_shares').delete().eq('profile_id', profileId).eq('user_id', userId);
+    for (final r in LocalDb.rows(LocalDb.records).where((r) => r['profile_id'] == id)) {
+      await RecordsRepository().delete(r['id'] as String);
+    }
+    for (final n in LocalDb.rows(LocalDb.notes).where((n) => n['profile_id'] == id)) {
+      await LocalDb.notes.delete(n['id']);
+    }
+    for (final c in LocalDb.rows(LocalDb.cards).where((c) => c['profile_id'] == id)) {
+      await CardsRepository().delete(BusinessCard.fromMap(c));
+    }
+    await LocalDb.profiles.delete(id);
   }
 }
 
 class CategoriesRepository {
-  CategoriesRepository(this._db);
-  final SupabaseClient _db;
-
   Future<List<Category>> list() async {
-    final rows = await _db.from('categories').select().order('sort_order', ascending: true);
-    return rows.map(Category.fromMap).toList();
+    final cats = seedCategories.map(Category.fromMap).toList()..sort((a, b) => a.sortOrder.compareTo(b.sortOrder));
+    return cats;
   }
 }
 
 class RecordsRepository {
-  RecordsRepository(this._db);
-  final SupabaseClient _db;
+  List<VaultRecord> _sorted(Iterable<Map<String, dynamic>> rows) {
+    final list = rows.map(_withProfileName).toList()..sort(_byUpdatedDesc);
+    return list.map(VaultRecord.fromMap).toList();
+  }
 
-  static const _withProfile = '*, profiles(full_name)';
-
-  /// Every record you can see (family-sized data, so one query is fine).
+  /// Every record, soonest expiry first (records without expiry last).
   Future<List<VaultRecord>> all() async {
-    final rows = await _db.from('records').select(_withProfile).order('expiry_date', ascending: true);
-    return rows.map(VaultRecord.fromMap).toList();
+    final list = _sorted(LocalDb.rows(LocalDb.records));
+    list.sort((a, b) {
+      if (a.expiryDate == null && b.expiryDate == null) return 0;
+      if (a.expiryDate == null) return 1;
+      if (b.expiryDate == null) return -1;
+      return a.expiryDate!.compareTo(b.expiryDate!);
+    });
+    return list;
   }
 
-  Future<List<VaultRecord>> forProfile(String profileId) async {
-    final rows = await _db
-        .from('records')
-        .select(_withProfile)
-        .eq('profile_id', profileId)
-        .order('updated_at', ascending: false);
-    return rows.map(VaultRecord.fromMap).toList();
-  }
+  Future<List<VaultRecord>> forProfile(String profileId) async =>
+      _sorted(LocalDb.rows(LocalDb.records).where((r) => r['profile_id'] == profileId));
 
-  Future<List<VaultRecord>> forCategory(String categoryId) async {
-    final rows = await _db
-        .from('records')
-        .select(_withProfile)
-        .eq('category_id', categoryId)
-        .order('updated_at', ascending: false);
-    return rows.map(VaultRecord.fromMap).toList();
-  }
+  Future<List<VaultRecord>> forCategory(String categoryId) async =>
+      _sorted(LocalDb.rows(LocalDb.records).where((r) => r['category_id'] == categoryId));
 
-  Future<VaultRecord> get(String id) async =>
-      VaultRecord.fromMap(await _db.from('records').select(_withProfile).eq('id', id).single());
+  Future<VaultRecord> get(String id) async {
+    final m = LocalDb.row(LocalDb.records, id);
+    if (m == null) throw NotFound('This record');
+    return VaultRecord.fromMap(_withProfileName(m));
+  }
 
   /// Already expired, or expiring within [days].
   Future<List<VaultRecord>> expiring({int days = 60}) async {
     final until = DateFormat('yyyy-MM-dd').format(DateTime.now().add(Duration(days: days)));
-    final rows = await _db
-        .from('expiring_records')
-        .select()
-        .lte('expiry_date', until)
-        .order('expiry_date', ascending: true);
-    return rows.map(VaultRecord.fromMap).toList();
+    final list = _sorted(LocalDb.rows(LocalDb.records).where((r) {
+      final e = r['expiry_date'] as String?;
+      return e != null && e.compareTo(until) <= 0;
+    }));
+    list.sort((a, b) => a.expiryDate!.compareTo(b.expiryDate!));
+    return list;
   }
 
+  /// Matches title, notes and any field value (e.g. a passport number).
   Future<List<VaultRecord>> search(String query) async {
-    final q = query.trim().replaceAll(RegExp(r'[,%()]'), ' ');
+    final q = query.trim().toLowerCase();
     if (q.isEmpty) return [];
-    final rows = await _db
-        .from('records')
-        .select(_withProfile)
-        .or('title.ilike.%$q%,notes.ilike.%$q%')
-        .order('updated_at', ascending: false)
-        .limit(50);
-    return rows.map(VaultRecord.fromMap).toList();
+    bool hit(Map<String, dynamic> r) {
+      final text = [
+        r['title'],
+        r['notes'],
+        ...((r['fields'] as Map?)?.values ?? const []),
+      ].whereType<Object>().join(' ').toLowerCase();
+      return text.contains(q);
+    }
+
+    return _sorted(LocalDb.rows(LocalDb.records).where(hit)).take(50).toList();
   }
 
-  Future<VaultRecord> create(Map<String, dynamic> values) async =>
-      VaultRecord.fromMap(await _db.from('records').insert(values).select(_withProfile).single());
+  Future<VaultRecord> create(Map<String, dynamic> values) async {
+    final now = LocalDb.now();
+    final m = {...values, 'id': _uuid.v4(), 'created_at': now, 'updated_at': now};
+    await LocalDb.put(LocalDb.records, m);
+    return VaultRecord.fromMap(_withProfileName(m));
+  }
 
   Future<void> update(String id, Map<String, dynamic> values) async {
-    await _db.from('records').update(values).eq('id', id);
+    final m = LocalDb.row(LocalDb.records, id);
+    if (m == null) throw NotFound('This record');
+    await LocalDb.put(LocalDb.records, {...m, ...values, 'updated_at': LocalDb.now()});
   }
 
   Future<void> delete(String id) async {
-    final files = await _db.from('attachments').select('storage_path').eq('record_id', id);
-    final paths = files.map((f) => f['storage_path'] as String).toList();
-    if (paths.isNotEmpty) await _db.storage.from(vaultBucket).remove(paths);
-    await _db.from('records').delete().eq('id', id);
+    final atts = LocalDb.rows(LocalDb.attachments).where((a) => a['record_id'] == id).toList();
+    await _deleteFiles(atts.map((a) => a['storage_path'] as String));
+    for (final a in atts) {
+      await LocalDb.attachments.delete(a['id']);
+    }
+    // Notes attached to this record become notes on the person.
+    for (final n in LocalDb.rows(LocalDb.notes).where((n) => n['record_id'] == id)) {
+      await LocalDb.put(LocalDb.notes, {...n, 'record_id': null});
+    }
+    await LocalDb.records.delete(id);
   }
 }
 
 class AttachmentsRepository {
-  AttachmentsRepository(this._db);
-  final SupabaseClient _db;
-  static const _uuid = Uuid();
-
   Future<List<Attachment>> forRecord(String recordId) async {
-    final rows = await _db.from('attachments').select().eq('record_id', recordId).order('created_at', ascending: true);
+    final rows = LocalDb.rows(LocalDb.attachments).where((a) => a['record_id'] == recordId).toList()
+      ..sort((a, b) => (a['created_at'] as String).compareTo(b['created_at'] as String));
     return rows.map(Attachment.fromMap).toList();
   }
 
@@ -151,130 +184,119 @@ class AttachmentsRepository {
     final path = '${record.profileId}/${record.id}/${_uuid.v4()}-$safeName';
     final header = bytes.length > 32 ? bytes.sublist(0, 32) : bytes;
     final mime = lookupMimeType(fileName, headerBytes: header) ?? 'application/octet-stream';
-
-    await _db.storage.from(vaultBucket).uploadBinary(
-          path,
-          bytes,
-          fileOptions: FileOptions(contentType: mime, upsert: false),
-        );
-    try {
-      final row = await _db
-          .from('attachments')
-          .insert({
-            'record_id': record.id,
-            'profile_id': record.profileId,
-            'storage_path': path,
-            'file_name': fileName,
-            'mime_type': mime,
-            'size_bytes': bytes.length,
-          })
-          .select()
-          .single();
-      return Attachment.fromMap(row);
-    } catch (_) {
-      await _db.storage.from(vaultBucket).remove([path]); // don't leave orphans
-      rethrow;
-    }
+    await LocalDb.files.put(path, bytes);
+    final m = {
+      'id': _uuid.v4(),
+      'record_id': record.id,
+      'profile_id': record.profileId,
+      'storage_path': path,
+      'file_name': fileName,
+      'mime_type': mime,
+      'size_bytes': bytes.length,
+      'created_at': LocalDb.now(),
+    };
+    await LocalDb.put(LocalDb.attachments, m);
+    return Attachment.fromMap(m);
   }
 
-  /// Short-lived link for viewing/downloading a private file.
-  Future<String> signedUrl(String path, {int seconds = 120}) =>
-      _db.storage.from(vaultBucket).createSignedUrl(path, seconds);
-
-  Future<Uint8List> download(String path) => _db.storage.from(vaultBucket).download(path);
+  Future<Uint8List> bytes(String path) async {
+    final b = await LocalDb.files.get(path);
+    if (b == null) throw NotFound('This file');
+    return b;
+  }
 
   Future<void> delete(Attachment a) async {
-    await _db.storage.from(vaultBucket).remove([a.storagePath]);
-    await _db.from('attachments').delete().eq('id', a.id);
+    await LocalDb.files.delete(a.storagePath);
+    await LocalDb.attachments.delete(a.id);
   }
 }
 
 class NotesRepository {
-  NotesRepository(this._db);
-  final SupabaseClient _db;
-
-  static const _withProfile = '*, profiles(full_name)';
-
   Future<List<Note>> all() async {
-    final rows = await _db
-        .from('notes')
-        .select(_withProfile)
-        .order('is_pinned', ascending: false)
-        .order('updated_at', ascending: false);
+    final rows = LocalDb.rows(LocalDb.notes).map(_withProfileName).toList()
+      ..sort((a, b) {
+        final pin = ((b['is_pinned'] as bool? ?? false) ? 1 : 0) - ((a['is_pinned'] as bool? ?? false) ? 1 : 0);
+        return pin != 0 ? pin : _byUpdatedDesc(a, b);
+      });
     return rows.map(Note.fromMap).toList();
   }
 
-  Future<Note> get(String id) async =>
-      Note.fromMap(await _db.from('notes').select(_withProfile).eq('id', id).single());
+  Future<Note> get(String id) async {
+    final m = LocalDb.row(LocalDb.notes, id);
+    if (m == null) throw NotFound('This note');
+    return Note.fromMap(_withProfileName(m));
+  }
 
-  Future<Note> create(Map<String, dynamic> values) async =>
-      Note.fromMap(await _db.from('notes').insert(values).select(_withProfile).single());
+  Map<String, dynamic> _syncProfile(Map<String, dynamic> m) {
+    final rid = m['record_id'] as String?;
+    if (rid == null) return m;
+    final r = LocalDb.row(LocalDb.records, rid);
+    return {...m, 'profile_id': r?['profile_id'] ?? m['profile_id']};
+  }
+
+  Future<Note> create(Map<String, dynamic> values) async {
+    final now = LocalDb.now();
+    final m = _syncProfile({...values, 'id': _uuid.v4(), 'owner_id': localOwner, 'created_at': now, 'updated_at': now});
+    await LocalDb.put(LocalDb.notes, m);
+    return Note.fromMap(_withProfileName(m));
+  }
 
   Future<void> update(String id, Map<String, dynamic> values) async {
-    await _db.from('notes').update(values).eq('id', id);
+    final m = LocalDb.row(LocalDb.notes, id);
+    if (m == null) throw NotFound('This note');
+    await LocalDb.put(LocalDb.notes, _syncProfile({...m, ...values, 'updated_at': LocalDb.now()}));
   }
 
   Future<void> setDone(String id, bool done) => update(id, {'is_done': done});
 
-  Future<void> delete(String id) async {
-    await _db.from('notes').delete().eq('id', id);
-  }
+  Future<void> delete(String id) => LocalDb.notes.delete(id);
 }
 
 class CardsRepository {
-  CardsRepository(this._db);
-  final SupabaseClient _db;
-  static const _uuid = Uuid();
-
   Future<List<BusinessCard>> all() async {
-    final rows = await _db.from('business_cards').select().order('created_at', ascending: true);
+    final rows = LocalDb.rows(LocalDb.cards)
+      ..sort((a, b) => (a['created_at'] as String).compareTo(b['created_at'] as String));
     return rows.map(BusinessCard.fromMap).toList();
   }
 
-  Future<BusinessCard> get(String id) async =>
-      BusinessCard.fromMap(await _db.from('business_cards').select().eq('id', id).single());
+  Future<BusinessCard> get(String id) async {
+    final m = LocalDb.row(LocalDb.cards, id);
+    if (m == null) throw NotFound('This card');
+    return BusinessCard.fromMap(m);
+  }
 
-  Future<BusinessCard> create(BusinessCard draft) async => BusinessCard.fromMap(
-      await _db.from('business_cards').insert(draft.toEditable()).select().single());
+  Future<BusinessCard> create(BusinessCard draft) async {
+    final now = LocalDb.now();
+    final m = {...draft.toEditable(), 'id': _uuid.v4(), 'created_at': now, 'updated_at': now};
+    await LocalDb.put(LocalDb.cards, m);
+    return BusinessCard.fromMap(m);
+  }
 
   Future<void> update(String id, BusinessCard draft) async {
-    await _db.from('business_cards').update(draft.toEditable()).eq('id', id);
+    final m = LocalDb.row(LocalDb.cards, id);
+    if (m == null) throw NotFound('This card');
+    final old = m['logo_path'] as String?;
+    final next = draft.toEditable();
+    if (old != null && old != next['logo_path']) await LocalDb.files.delete(old);
+    await LocalDb.put(LocalDb.cards, {...m, ...next, 'updated_at': LocalDb.now()});
   }
 
   Future<void> delete(BusinessCard c) async {
-    final paths = [
-      if (c.logoPath != null) c.logoPath!,
-      '${c.profileId}/cards/${c.id}.pkpass',
-    ];
-    await _db.storage.from(vaultBucket).remove(paths);
-    await _db.from('business_cards').delete().eq('id', c.id);
+    if (c.logoPath != null) await LocalDb.files.delete(c.logoPath!);
+    await LocalDb.cards.delete(c.id);
   }
 
-  /// Uploads a logo image and returns its storage path.
+  /// Stores a logo image and returns its key.
   Future<String> uploadLogo(String profileId, String fileName, Uint8List bytes) async {
     final ext = fileName.contains('.') ? fileName.split('.').last.toLowerCase() : 'png';
     final path = '$profileId/cards/logo-${_uuid.v4()}.$ext';
-    await _db.storage.from(vaultBucket).uploadBinary(
-          path,
-          bytes,
-          fileOptions: FileOptions(contentType: lookupMimeType(fileName) ?? 'image/png'),
-        );
+    await LocalDb.files.put(path, bytes);
     return path;
   }
 
-  Future<Uint8List> downloadLogo(String path) => _db.storage.from(vaultBucket).download(path);
-
-  /// Asks the server for an "add to wallet" link. platform: 'apple' | 'google'.
-  Future<String> walletUrl(String cardId, String platform) async {
-    final FunctionResponse res;
-    try {
-      res = await _db.functions.invoke('wallet-pass', body: {'cardId': cardId, 'platform': platform});
-    } on FunctionException catch (e) {
-      final d = e.details;
-      throw Exception(d is Map && d['error'] != null ? d['error'] : 'Wallet service error (${e.status})');
-    }
-    final data = res.data;
-    if (data is Map && data['url'] is String) return data['url'] as String;
-    throw Exception(data is Map && data['error'] != null ? data['error'] : 'Could not create the wallet pass');
+  Future<Uint8List> downloadLogo(String path) async {
+    final b = await LocalDb.files.get(path);
+    if (b == null) throw NotFound('This logo');
+    return b;
   }
 }

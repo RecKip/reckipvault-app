@@ -1,13 +1,9 @@
-import 'dart:async';
-
-import 'package:flutter/foundation.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
-import 'package:supabase_flutter/supabase_flutter.dart';
 
-import '../features/auth/sign_in_screen.dart';
 import '../features/cards/card_editor_screen.dart';
 import '../features/cards/card_screen.dart';
+import '../features/backup/backup_screen.dart';
 import '../features/home/category_records_screen.dart';
 import '../features/home/home_screen.dart';
 import '../features/home/search_screen.dart';
@@ -21,22 +17,10 @@ import '../features/records/record_form_screen.dart';
 import '../features/records/record_screen.dart';
 
 final routerProvider = Provider<GoRouter>((ref) {
-  final auth = Supabase.instance.client.auth;
-  final refresh = _StreamListenable(auth.onAuthStateChange);
-  ref.onDispose(refresh.dispose);
-
   return GoRouter(
     initialLocation: '/',
-    refreshListenable: refresh,
-    redirect: (context, state) {
-      final signedIn = auth.currentSession != null;
-      final atSignIn = state.matchedLocation == '/sign-in';
-      if (!signedIn) return atSignIn ? null : '/sign-in';
-      if (atSignIn) return '/';
-      return null;
-    },
     routes: [
-      GoRoute(path: '/sign-in', builder: (_, __) => const SignInScreen()),
+      GoRoute(path: '/backup', builder: (_, __) => const BackupScreen()),
       StatefulShellRoute.indexedStack(
         builder: (_, __, shell) => AppShell(shell: shell),
         branches: [
@@ -102,16 +86,3 @@ final routerProvider = Provider<GoRouter>((ref) {
   );
 });
 
-/// Turns the auth stream into a Listenable so go_router re-checks redirects.
-class _StreamListenable extends ChangeNotifier {
-  _StreamListenable(Stream<dynamic> stream) {
-    _sub = stream.listen((_) => notifyListeners());
-  }
-  late final StreamSubscription<dynamic> _sub;
-
-  @override
-  void dispose() {
-    _sub.cancel();
-    super.dispose();
-  }
-}

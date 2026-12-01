@@ -252,18 +252,6 @@ class Attachment {
       );
 }
 
-class ProfileShare {
-  final String userId;
-  final String email;
-  final String role;
-  const ProfileShare({required this.userId, required this.email, required this.role});
-
-  factory ProfileShare.fromMap(Map<String, dynamic> m) => ProfileShare(
-        userId: m['user_id'] as String,
-        email: m['email'] as String,
-        role: m['role'] as String,
-      );
-}
 
 /// Free-form note. Can be personal, about a person, or about a record,
 /// and can carry a reminder date/time.
@@ -316,7 +304,7 @@ class Note {
       remindAt: m['remind_at'] == null ? null : DateTime.parse(m['remind_at'] as String).toLocal(),
       isDone: (m['is_done'] as bool?) ?? false,
       updatedAt: DateTime.parse(m['updated_at'] as String),
-      profileName: prof is Map ? prof['full_name'] as String? : null,
+      profileName: (m['profile_name'] as String?) ?? (prof is Map ? prof['full_name'] as String? : null),
     );
   }
 

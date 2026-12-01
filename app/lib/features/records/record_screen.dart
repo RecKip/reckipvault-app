@@ -7,8 +7,8 @@ import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 import 'package:image_picker/image_picker.dart';
-import 'package:url_launcher/url_launcher.dart';
 
+import '../../core/file_actions.dart';
 import '../../data/providers.dart';
 import '../../models/models.dart';
 import '../../widgets/common.dart';
@@ -62,8 +62,30 @@ class _RecordScreenState extends ConsumerState<RecordScreen> {
 
   Future<void> _open(Attachment a) async {
     try {
-      final url = await ref.read(attachmentsRepoProvider).signedUrl(a.storagePath);
-      await launchUrl(Uri.parse(url), mode: LaunchMode.externalApplication);
+      final bytes = await ref.read(attachmentsRepoProvider).bytes(a.storagePath);
+      if (!mounted) return;
+      if (a.isImage) {
+        await showDialog<void>(
+          context: context,
+          builder: (ctx) => Dialog.fullscreen(
+            child: Scaffold(
+              appBar: AppBar(
+                title: Text(a.fileName, overflow: TextOverflow.ellipsis),
+                actions: [
+                  IconButton(
+                    tooltip: 'Save or share',
+                    icon: const Icon(Icons.ios_share),
+                    onPressed: () => saveOrShareFile(bytes, a.fileName, a.mimeType ?? 'image/jpeg'),
+                  ),
+                ],
+              ),
+              body: InteractiveViewer(maxScale: 6, child: Center(child: Image.memory(bytes))),
+            ),
+          ),
+        );
+      } else {
+        await saveOrShareFile(bytes, a.fileName, a.mimeType ?? 'application/octet-stream');
+      }
     } catch (e) {
       if (mounted) showError(context, e);
     }

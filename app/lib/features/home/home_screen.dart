@@ -1,7 +1,6 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
-import 'package:supabase_flutter/supabase_flutter.dart';
 
 import '../../core/theme.dart';
 import '../../data/providers.dart';
@@ -28,14 +27,10 @@ class HomeScreen extends ConsumerWidget {
             icon: const Icon(Icons.search),
             onPressed: () => context.push('/search'),
           ),
-          PopupMenuButton<String>(
-            onSelected: (v) async {
-              if (v == 'signout') {
-                refreshAll(ref);
-                await Supabase.instance.client.auth.signOut();
-              }
-            },
-            itemBuilder: (_) => const [PopupMenuItem(value: 'signout', child: Text('Sign out'))],
+          IconButton(
+            tooltip: 'Back up and restore',
+            icon: const Icon(Icons.save_alt),
+            onPressed: () => context.push('/backup'),
           ),
         ],
       ),
