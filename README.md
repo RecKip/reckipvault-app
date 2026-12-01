@@ -5,9 +5,12 @@ One Flutter codebase that runs as a website and as Android and iPhone apps. Same
 **Storage:** everything is stored **on the device**. There's no account and no server. Phones use Hive files in the app's private folder; the web app uses the browser's IndexedDB. Data moves between devices with a backup file.
 
 ## Features
+- **Design**: same look as PassKey Vault and Ledgerly: cool grey page, white cards, Space Grotesk + Inter (bundled), light / dark / match-device themes, bottom tabs on phones and a sidebar on wide screens. Tabs: Home, Reminders, Notes, Settings.
+- **PIN lock**: 4 or 6-digit PIN set on first launch (stored only as a salted, stretched hash), optional Face ID / fingerprint, auto-lock after 0/1/5/15 minutes in the background, slow-down after 5 wrong tries, "Forgot PIN" lets you erase and restore a backup.
+- **Settings**: your profile, change PIN, biometrics, auto-lock, lock now, appearance, reminder time, back up and restore, erase all data.
 - **People**: you, spouse, children, parents… with date of birth, blood group and an emergency contact.
-- **Records** in 13 categories (Identity, Medical, Driving, Vehicle, Family, Insurance, Travel, Education, Employment, Property, Warranties, Legal, Other), each with its own fields, so a passport asks for its number and a lab report for the doctor. Issue and expiry dates. Sensitive numbers are masked until you tap to reveal.
-- **Attachments**: any file (photos, PDF, Word, Excel) or a camera photo, stored on the device. Images open in an in-app viewer; other files open through the share sheet (phones) or download (web).
+- **Records** in 21 categories (Identity, Bank accounts, Bank cards, Phone numbers, Utility bills, Subscriptions, Medical, Driving, Vehicle, Family, Insurance, Travel, Education, Employment, Property, Warranties, Legal, Memberships and loyalty, Tax, Pets, Other); each category's date means the right thing (card expiry, next due date, next renewal, filing deadline), each with its own fields, so a passport asks for its number and a lab report for the doctor. Issue and expiry dates. Sensitive numbers are masked until you tap to reveal.
+- **Attachments**: add files, camera photos or gallery images right on the new-record form. Built-in viewer for photos (zoom), PDF, Word (.docx), Excel (.xlsx), CSV and text, swipe between files, and **Share** and **Download** on every file. Older .doc/.xls open in another app.
 - **Key documents** card on Home: each person's national ID card, passport and licence in green, amber or red.
 - **Reminders tab**: every expiry and custom reminder, grouped Overdue / Next 30 days / Next 3 months / Later.
 - **Phone notifications** at 9:00 on chosen days before expiry (90/60/30/14/7/1) and on the day, plus note reminders at their exact time.
@@ -29,6 +32,8 @@ One Flutter codebase that runs as a website and as Android and iPhone apps. Same
   - Web app: https://fahadrazacc.github.io/reckip-app/app/
   - Latest APK: https://github.com/fahadrazacc/reckip-app/releases/latest/download/RecKip.apk
 
+**Screenshots**: `.github/workflows/screenshots.yml` renders the main screens (light, dark, wide) and publishes them on the `screenshots` branch.
+
 The native `android/`, `ios/` and `web/` folders aren't committed: each build runs `flutter create` and then `app/tool/prepare_platforms.py`, which applies RecKip's settings (permissions, Face ID text, notification receivers, test signing key, plugin compile SDK, app name). Icons come from `app/assets/icon/` via flutter_launcher_icons.
 
 ## Run locally
@@ -39,7 +44,7 @@ python3 tool/prepare_platforms.py
 flutter pub get && dart run flutter_launcher_icons
 flutter run              # phone or emulator
 flutter run -d chrome    # web
-flutter test             # models, reminders, vCard, local storage and backup
+flutter test --exclude-tags screenshots   # models, reminders, vCard, storage, backup
 ```
 
 ## Code map

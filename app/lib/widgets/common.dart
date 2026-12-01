@@ -110,7 +110,7 @@ class ExpiryBadge extends StatelessWidget {
             : d <= 30
                 ? ('$d ${d == 1 ? 'day' : 'days'}', Tone.warn)
                 : d <= 90
-                    ? (fmtDate(record.expiryDate), Tone.warn)
+                    ? ('$d days', Tone.warn)
                     : ('Valid', Tone.good);
     return AppBadge(label, tone: tone);
   }
