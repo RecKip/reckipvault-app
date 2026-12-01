@@ -1,2 +1,238 @@
-<!doctype html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>RecKip</title></head>
-<body style="font-family:system-ui;padding:3rem;text-align:center"><img src="img/icon-192.png" width="96" alt=""><h1>RecKip</h1><p>Website coming in the next commit. <a href="app/">Open the web app</a></p></body></html>
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1" />
+  <title>RecKip — every record, for everyone you care about</title>
+  <meta name="description" content="RecKip keeps your family's passports, CNICs, licences, medical reports, car papers and notes in one place, reminds you before anything expires, and puts your business card in Apple Wallet or Google Wallet. Android, iPhone and web." />
+  <meta name="theme-color" content="#534AB7" />
+  <meta property="og:title" content="RecKip — every record, for everyone you care about" />
+  <meta property="og:description" content="Family documents, expiry reminders, notes and business cards. Android, iPhone and web." />
+  <meta property="og:image" content="img/icon-512.png" />
+  <link rel="icon" type="image/png" href="img/icon-192.png" />
+  <link rel="apple-touch-icon" href="img/icon-192.png" />
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=Bricolage+Grotesque:opsz,wght@12..96,500;12..96,700;12..96,800&family=Instrument+Sans:wght@400;500;600&display=swap" rel="stylesheet" />
+  <link rel="stylesheet" href="style.css" />
+  <script>
+    if (window.matchMedia('(display-mode: standalone)').matches || navigator.standalone) location.replace('app/');
+  </script>
+</head>
+<body>
+  <a class="skip" href="#main">Skip to content</a>
+
+  <header class="top">
+    <div class="wrap top-in">
+      <a class="brand" href="#main" aria-label="RecKip home">
+        <img src="img/icon-192.png" alt="" width="34" height="34" />
+        <span>RecKip</span>
+      </a>
+      <nav class="top-nav" aria-label="Sections">
+        <a href="#keeps">What it keeps</a>
+        <a href="#reminders">Reminders</a>
+        <a href="#cards">Business cards</a>
+        <a href="#family">Family</a>
+        <a href="#download">Download</a>
+      </nav>
+      <a class="btn solid" href="app/">Open RecKip</a>
+    </div>
+  </header>
+
+  <main id="main">
+    <!-- Hero: an interactive family file. Each tab is a person. -->
+    <section class="hero">
+      <div class="wrap hero-in">
+        <div class="hero-copy">
+          <h1>One folder for the whole family.</h1>
+          <p class="lede">Passports, CNICs, driving licences, lab reports, car papers, school certificates. RecKip keeps every record for everyone you look after, with the photos and PDFs attached, and tells you before anything expires.</p>
+          <div class="hero-actions">
+            <a class="btn solid big" href="app/">Open the web app</a>
+            <a class="btn line big" href="#download">Get it for Android or iPhone</a>
+          </div>
+          <p class="small">Free. Works on Android, iPhone and any browser.</p>
+        </div>
+
+        <div class="file" data-file>
+          <div class="tabs" role="tablist" aria-label="Family members">
+            <button role="tab" class="tab t1" aria-selected="true" aria-controls="sheet" data-person="0">Fahad</button>
+            <button role="tab" class="tab t2" aria-selected="false" aria-controls="sheet" data-person="1">Ayesha</button>
+            <button role="tab" class="tab t3" aria-selected="false" aria-controls="sheet" data-person="2">Zara</button>
+            <button role="tab" class="tab t4" aria-selected="false" aria-controls="sheet" data-person="3">Ammi</button>
+          </div>
+          <div class="sheet" id="sheet" role="tabpanel" aria-live="polite">
+            <div class="sheet-head">
+              <span class="avatar" data-initials>FR</span>
+              <div>
+                <p class="who" data-name>Fahad Raza</p>
+                <p class="rel" data-rel>Self, blood group B+</p>
+              </div>
+            </div>
+            <ul class="docs" data-docs>
+              <!-- filled by main.js; this is the no-script version -->
+              <li><span class="doc">National ID (CNIC)</span><span class="chip ok">Valid to Mar 2031</span></li>
+              <li><span class="doc">Passport</span><span class="chip soon">Expires in 24 days</span></li>
+              <li><span class="doc">Driving licence</span><span class="chip ok">Valid to Aug 2028</span></li>
+              <li><span class="doc">Car registration</span><span class="chip late">Token tax overdue</span></li>
+              <li><span class="doc">Lab report, Chughtai</span><span class="chip none">2 files</span></li>
+            </ul>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <!-- What it keeps: drawer of labelled folders -->
+    <section class="keeps" id="keeps">
+      <div class="wrap">
+        <h2>Everything that usually lives in a drawer.</h2>
+        <p class="intro">Each kind of record has its own form, so a passport asks for its number and place of issue, and a lab report asks for the doctor and hospital. Attach as many photos, PDFs, Word or Excel files as you like.</p>
+        <ul class="drawer">
+          <li style="--c:#534AB7"><b>Identity</b>CNIC, passport, B-Form, NICOP, birth certificate, domicile</li>
+          <li style="--c:#D85A30"><b>Medical</b>Doctor visits, prescriptions, lab reports, vaccinations, allergies</li>
+          <li style="--c:#185FA5"><b>Driving</b>Licences, international permits</li>
+          <li style="--c:#0F6E56"><b>Vehicle</b>Registration, token tax, insurance, service history</li>
+          <li style="--c:#993556"><b>Family</b>FRC, nikah nama, marriage and guardianship papers</li>
+          <li style="--c:#3B6D11"><b>Insurance</b>Health, life, car, home and travel policies</li>
+          <li style="--c:#378ADD"><b>Travel</b>Visas, residence permits, tickets</li>
+          <li style="--c:#7F77DD"><b>Education</b>Degrees, transcripts, certifications</li>
+          <li style="--c:#5F5E5A"><b>Employment</b>Contracts, experience letters, payslips</li>
+          <li style="--c:#854F0B"><b>Property</b>Registry, rent agreements, utility bills</li>
+          <li style="--c:#BA7517"><b>Warranties</b>Receipts and warranty cards</li>
+          <li style="--c:#444441"><b>Legal</b>Wills, power of attorney, affidavits</li>
+        </ul>
+      </div>
+    </section>
+
+    <!-- Reminders -->
+    <section class="reminders" id="reminders">
+      <div class="wrap split">
+        <div>
+          <h2>Find out about an expiry before the counter does.</h2>
+          <p>Add an expiry date and choose when to hear about it: 90, 60, 30, 14, 7 or 1 day before. Your phone shows the alert at 9 in the morning, and the Reminders tab lists everything in order, starting with what's already late.</p>
+          <p>Reminders work for anything else too. Write a note like "Pay token tax" and give it a date and time.</p>
+          <p>On the home screen, every person's CNIC, passport and licence sit side by side in green, amber or red, so a missing or expiring document stands out.</p>
+        </div>
+        <div class="timeline" aria-label="Example reminders list">
+          <p class="group late-t">Overdue</p>
+          <div class="row"><span class="dot late"></span><span class="what">Token tax, Honda Civic<em>Fahad</em></span><span class="when">5 days ago</span></div>
+          <p class="group">Next 30 days</p>
+          <div class="row"><span class="dot soon"></span><span class="what">Passport<em>Fahad</em></span><span class="when">24 Dec</span></div>
+          <div class="row"><span class="dot note"></span><span class="what">Book polio vaccine<em>Zara</em></span><span class="when">28 Dec, 10:00</span></div>
+          <p class="group">Next 3 months</p>
+          <div class="row"><span class="dot soon"></span><span class="what">Health insurance renewal<em>Ammi</em></span><span class="when">14 Feb</span></div>
+          <div class="row"><span class="dot ok"></span><span class="what">Driving licence<em>Ayesha</em></span><span class="when">2 Mar</span></div>
+        </div>
+      </div>
+    </section>
+
+    <!-- Business cards -->
+    <section class="cards" id="cards">
+      <div class="wrap split flip">
+        <div class="card-stage" aria-hidden="true">
+          <div class="bcard">
+            <div class="bc-top">Integrow</div>
+            <div class="bc-name">Fahad Raza</div>
+            <div class="bc-title">VP, Salesforce Center of Excellence</div>
+            <div class="bc-lines"><span>+92 300 1234567</span><span>fahad@integrow.com</span><span>integrow.com</span></div>
+            <div class="bc-qr"></div>
+          </div>
+          <div class="wallet-row">
+            <span class="wallet">Add to Apple Wallet</span>
+            <span class="wallet">Add to Google Wallet</span>
+          </div>
+        </div>
+        <div>
+          <h2>Your business card, in your wallet.</h2>
+          <p>Design a card in a minute: pick a colour, add your logo, title, phones and email. Keep a work card and a personal one.</p>
+          <ul class="plain">
+            <li>Add it to Apple Wallet or Google Wallet and show it from the lock screen.</li>
+            <li>Someone scans the QR code with their camera and you're saved in their contacts.</li>
+            <li>Or send it as a contact file or a crisp image on WhatsApp.</li>
+          </ul>
+        </div>
+      </div>
+    </section>
+
+    <!-- Family and notes -->
+    <section class="family" id="family">
+      <div class="wrap">
+        <h2>Share a person, not your whole account.</h2>
+        <div class="three">
+          <div>
+            <h3>Viewers and editors</h3>
+            <p>Share your daughter's profile with your spouse as an editor, or your father's medical records with a sibling as a viewer. Each person is shared on their own.</p>
+          </div>
+          <div>
+            <h3>Notes that stay where they belong</h3>
+            <p>Keep doctor's advice on your mother's page, school details on your child's, or a note just for you. Pin, colour and search them.</p>
+          </div>
+          <div>
+            <h3>Locked when you're away</h3>
+            <p>Face ID or fingerprint unlocks the app. Sensitive numbers stay hidden until you tap to reveal them, and files open only through short-lived private links.</p>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <!-- Download -->
+    <section class="download" id="download">
+      <div class="wrap">
+        <h2>Get RecKip</h2>
+        <div class="get">
+          <a class="get-item" href="app/">
+            <b>Web</b>
+            <span>Open it in any browser, on a laptop or a phone. Nothing to install.</span>
+            <span class="go">Open the web app</span>
+          </a>
+          <a class="get-item" href="https://github.com/fahadrazacc/reckip-app/releases/latest/download/RecKip.apk">
+            <b>Android</b>
+            <span>Download the APK on your phone, allow "Install unknown apps" if asked, then install. New builds install over the old one.</span>
+            <span class="go">Download APK</span>
+          </a>
+          <a class="get-item" href="https://github.com/fahadrazacc/reckip-app/releases?q=ios-build">
+            <b>iPhone</b>
+            <span>A test build you can install with Sideloadly or AltStore. The App Store version comes after testing.</span>
+            <span class="go">See iPhone builds</span>
+          </a>
+        </div>
+      </div>
+    </section>
+
+    <section class="faq" id="faq">
+      <div class="wrap narrow">
+        <h2>Questions</h2>
+        <details>
+          <summary>Who can see my documents?</summary>
+          <p>Only you, and the people you share a specific person with. Every file sits in private storage and opens through a link that expires in two minutes. Access rules are enforced by the database itself, not just the app.</p>
+        </details>
+        <details>
+          <summary>Does it work for the whole family on different phones?</summary>
+          <p>Yes. Everyone signs in with their own account. Share a person with them and both of you see the same records, notes and reminders.</p>
+        </details>
+        <details>
+          <summary>What happens if I forget to open the app?</summary>
+          <p>Reminders are scheduled on your phone, so they arrive even if you haven't opened RecKip in weeks. You can also turn on email reminders.</p>
+        </details>
+        <details>
+          <summary>Can I use it in Urdu?</summary>
+          <p>You can type names, notes and details in Urdu today. The app's own menus are in English for now.</p>
+        </details>
+      </div>
+    </section>
+  </main>
+
+  <footer class="foot">
+    <div class="wrap foot-in">
+      <span class="brand small-brand"><img src="img/icon-192.png" alt="" width="24" height="24" /> RecKip</span>
+      <nav aria-label="Footer">
+        <a href="app/">Web app</a>
+        <a href="privacy.html">Privacy</a>
+        <a href="https://github.com/fahadrazacc/reckip-app">Source</a>
+      </nav>
+      <span class="small">Made by Integrow in Lahore.</span>
+    </div>
+  </footer>
+
+  <script src="main.js"></script>
+</body>
+</html>

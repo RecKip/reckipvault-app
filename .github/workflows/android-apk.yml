@@ -24,6 +24,15 @@ jobs:
           distribution: temurin
           java-version: 17
 
+      - name: Cache Gradle downloads
+        uses: actions/cache@v4
+        with:
+          path: |
+            ~/.gradle/caches
+            ~/.gradle/wrapper
+          key: gradle-${{ runner.os }}-${{ hashFiles('app/pubspec.yaml') }}
+          restore-keys: gradle-${{ runner.os }}-
+
       - uses: subosito/flutter-action@v2
         with:
           channel: stable
@@ -38,7 +47,13 @@ jobs:
           flutter test
 
       - name: Build APK
-        run: flutter build apk --release --dart-define-from-file=env.json --build-number=${{ github.run_number }}
+        run: |
+          # Maven Central sometimes rate-limits shared runners (HTTP 429): retry with a pause.
+          for i in 1 2 3; do
+            flutter build apk --release --dart-define-from-file=env.json --build-number=${{ github.run_number }} && exit 0
+            echo "Build attempt $i failed; retrying in 60s"; sleep 60
+          done
+          exit 1
 
       - name: Upload APK
         uses: actions/upload-artifact@v4
