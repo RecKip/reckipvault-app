@@ -9,6 +9,7 @@ import '../../data/backup.dart';
 import '../../data/local_db.dart';
 import '../../data/providers.dart';
 import '../../widgets/common.dart';
+import '../../widgets/ui.dart';
 
 /// RecKip keeps everything on this device, so backups are how data moves to
 /// a new phone or browser, and how it survives losing this one.
@@ -22,12 +23,16 @@ class BackupScreen extends ConsumerStatefulWidget {
 class _BackupScreenState extends ConsumerState<BackupScreen> {
   bool _busy = false;
 
-  Future<void> _export(Rect? origin) async {
+  Future<void> _export(Rect? origin, {required bool share}) async {
     setState(() => _busy = true);
     try {
       final bytes = await Backup.export();
       final name = 'RecKip-backup-${DateFormat('yyyy-MM-dd').format(DateTime.now())}.json';
-      await saveOrShareFile(bytes, name, 'application/json', origin: origin);
+      if (share) {
+        await shareFile(bytes, name, 'application/json', origin: origin);
+      } else if (!await downloadFile(bytes, name, 'application/json')) {
+        return;
+      }
       if (mounted) {
         setState(() {});
         ScaffoldMessenger.of(context).showSnackBar(const SnackBar(content: Text('Backup created')));
@@ -105,8 +110,8 @@ class _BackupScreenState extends ConsumerState<BackupScreen> {
           child: ListView(
             padding: const EdgeInsets.all(16),
             children: [
-              Card(
-                child: Padding(
+              Group(padding: EdgeInsets.zero, children: [
+                Padding(
                   padding: const EdgeInsets.all(16),
                   child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
                     Row(children: [
@@ -123,7 +128,7 @@ class _BackupScreenState extends ConsumerState<BackupScreen> {
                     ),
                   ]),
                 ),
-              ),
+              ]),
               const SizedBox(height: 16),
               Text(
                 kIsWeb
@@ -140,10 +145,23 @@ class _BackupScreenState extends ConsumerState<BackupScreen> {
                       ? null
                       : () {
                           final box = b.findRenderObject() as RenderBox?;
-                          _export(box == null ? null : box.localToGlobal(Offset.zero) & box.size);
+                          _export(box == null ? null : box.localToGlobal(Offset.zero) & box.size, share: false);
                         },
-                  icon: const Icon(Icons.save_alt),
-                  label: const Text('Create backup'),
+                  icon: const Icon(Icons.download_rounded),
+                  label: const Text('Save backup file'),
+                ),
+              ),
+              const SizedBox(height: 10),
+              Builder(
+                builder: (b) => OutlinedButton.icon(
+                  onPressed: _busy
+                      ? null
+                      : () {
+                          final box = b.findRenderObject() as RenderBox?;
+                          _export(box == null ? null : box.localToGlobal(Offset.zero) & box.size, share: true);
+                        },
+                  icon: const Icon(Icons.ios_share_rounded),
+                  label: const Text('Share backup (Drive, email…)'),
                 ),
               ),
               const SizedBox(height: 10),

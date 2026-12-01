@@ -8,10 +8,12 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 import 'package:image_picker/image_picker.dart';
 
-import '../../core/file_actions.dart';
+import '../../core/theme.dart';
 import '../../data/providers.dart';
 import '../../models/models.dart';
 import '../../widgets/common.dart';
+import '../../widgets/ui.dart';
+import '../files/file_viewer.dart';
 
 class RecordScreen extends ConsumerStatefulWidget {
   const RecordScreen({super.key, required this.recordId});
@@ -25,32 +27,16 @@ class _RecordScreenState extends ConsumerState<RecordScreen> {
   bool _revealed = false;
   bool _uploading = false;
 
-  Future<void> _pickFiles(VaultRecord r) async {
-    final res = await FilePicker.platform.pickFiles(allowMultiple: true, withData: true);
-    if (res == null) return;
-    await _uploadAll(r, [
-      for (final f in res.files)
-        if (f.bytes != null) (f.name, f.bytes!),
-    ]);
-  }
-
-  Future<void> _takePhoto(VaultRecord r) async {
-    final x = await ImagePicker().pickImage(source: ImageSource.camera, imageQuality: 85, maxWidth: 2400);
-    if (x == null) return;
-    await _uploadAll(r, [(x.name, await x.readAsBytes())]);
-  }
-
-  Future<void> _uploadAll(VaultRecord r, List<(String, Uint8List)> files) async {
+  Future<void> _upload(VaultRecord r, List<(String, Uint8List)> files) async {
     if (files.isEmpty) return;
     setState(() => _uploading = true);
-    final repo = ref.read(attachmentsRepoProvider);
     try {
       for (final (name, bytes) in files) {
         if (bytes.length > 50 * 1024 * 1024) {
           if (mounted) showError(context, '$name is over 50 MB and was skipped.');
           continue;
         }
-        await repo.upload(record: r, fileName: name, bytes: bytes);
+        await ref.read(attachmentsRepoProvider).upload(record: r, fileName: name, bytes: bytes);
       }
       ref.invalidate(attachmentsProvider(r.id));
     } catch (e) {
@@ -60,39 +46,22 @@ class _RecordScreenState extends ConsumerState<RecordScreen> {
     }
   }
 
-  Future<void> _open(Attachment a) async {
-    try {
-      final bytes = await ref.read(attachmentsRepoProvider).bytes(a.storagePath);
-      if (!mounted) return;
-      if (a.isImage) {
-        await showDialog<void>(
-          context: context,
-          builder: (ctx) => Dialog.fullscreen(
-            child: Scaffold(
-              appBar: AppBar(
-                title: Text(a.fileName, overflow: TextOverflow.ellipsis),
-                actions: [
-                  IconButton(
-                    tooltip: 'Save or share',
-                    icon: const Icon(Icons.ios_share),
-                    onPressed: () => saveOrShareFile(bytes, a.fileName, a.mimeType ?? 'image/jpeg'),
-                  ),
-                ],
-              ),
-              body: InteractiveViewer(maxScale: 6, child: Center(child: Image.memory(bytes))),
-            ),
-          ),
-        );
-      } else {
-        await saveOrShareFile(bytes, a.fileName, a.mimeType ?? 'application/octet-stream');
-      }
-    } catch (e) {
-      if (mounted) showError(context, e);
-    }
+  Future<void> _pickFiles(VaultRecord r) async {
+    final res = await FilePicker.platform.pickFiles(allowMultiple: true, withData: true);
+    await _upload(r, [
+      for (final f in res?.files ?? const <PlatformFile>[])
+        if (f.bytes != null) (f.name, f.bytes!),
+    ]);
+  }
+
+  Future<void> _takePhoto(VaultRecord r) async {
+    final x = await ImagePicker().pickImage(source: ImageSource.camera, imageQuality: 85, maxWidth: 2400);
+    if (x == null) return;
+    await _upload(r, [(x.name.contains('.') ? x.name : '${x.name}.jpg', await x.readAsBytes())]);
   }
 
   Future<void> _deleteAttachment(Attachment a) async {
-    if (!await confirm(context, title: 'Delete file?', message: a.fileName)) return;
+    if (!await confirm(context, title: 'Delete this file?', message: a.fileName)) return;
     try {
       await ref.read(attachmentsRepoProvider).delete(a);
       ref.invalidate(attachmentsProvider(a.recordId));
@@ -122,15 +91,12 @@ class _RecordScreenState extends ConsumerState<RecordScreen> {
         actions: [
           IconButton(
             tooltip: 'Edit',
-            icon: const Icon(Icons.edit_outlined),
+            icon: const Icon(Icons.edit_rounded),
             onPressed: () => context.push('/records/${widget.recordId}/edit'),
           ),
           if (record.hasValue)
-            IconButton(
-              tooltip: 'Delete',
-              icon: const Icon(Icons.delete_outline),
-              onPressed: () => _deleteRecord(record.value!),
-            ),
+            IconButton(tooltip: 'Delete', icon: const Icon(Icons.delete_outline_rounded), onPressed: () => _deleteRecord(record.value!)),
+          const SizedBox(width: 6),
         ],
       ),
       body: AsyncView<VaultRecord>(
@@ -142,141 +108,153 @@ class _RecordScreenState extends ConsumerState<RecordScreen> {
   }
 
   Widget _body(BuildContext context, VaultRecord r) {
-    final theme = Theme.of(context);
+    final c = context.c;
     final cat = ref.watch(categoryByIdProvider)[r.categoryId];
-    final attachments = ref.watch(attachmentsProvider(r.id));
+    final attachments = ref.watch(attachmentsProvider(r.id)).valueOrNull ?? const <Attachment>[];
+    final atts = ref.read(attachmentsRepoProvider);
     final hidden = r.isSensitive && !_revealed;
-    final fieldDefs = cat?.fields ?? const <FieldDef>[];
-    final rows = <(String, String, bool)>[
-      for (final f in fieldDefs)
-        if (r.fields[f.key] != null && '${r.fields[f.key]}'.isNotEmpty) (f.label, '${r.fields[f.key]}', f.isSecret),
-      // values for fields no longer in the template
+    final defs = cat?.fields ?? const <FieldDef>[];
+    final rows = <(String, String, FieldDef?)>[
+      for (final f in defs)
+        if (r.fields[f.key] != null && '${r.fields[f.key]}'.isNotEmpty) (f.label, '${r.fields[f.key]}', f),
       for (final e in r.fields.entries)
-        if (!fieldDefs.any((f) => f.key == e.key)) (e.key, '${e.value}', false),
-      if (r.issueDate != null) ('Issued', fmtDate(r.issueDate), false),
-      if (r.expiryDate != null) ('Expires', fmtDate(r.expiryDate), false),
-      if (r.expiryDate != null && r.remindDays.isNotEmpty)
-        ('Reminders', r.remindDays.map((d) => '$d d').join(', '), false),
+        if (!defs.any((f) => f.key == e.key)) (e.key, '${e.value}', null),
+    ];
+    final files = [
+      for (final a in attachments)
+        ViewerFile(name: a.fileName, mime: a.mimeType ?? 'application/octet-stream', load: () => atts.bytes(a.storagePath)),
     ];
 
-    return ListView(
-      padding: const EdgeInsets.fromLTRB(16, 0, 16, 32),
+    return PageBody(
+      padding: const EdgeInsets.fromLTRB(18, 4, 18, 40),
       children: [
         Row(children: [
-          CategoryIcon(category: cat, size: 48),
+          CategoryIcon(category: cat, size: 56),
           const SizedBox(width: 14),
           Expanded(
             child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-              Text(r.title, style: theme.textTheme.titleLarge),
-              Text([cat?.name, r.profileName].whereType<String>().join(' · '),
-                  style: TextStyle(color: theme.colorScheme.onSurfaceVariant)),
+              Text(r.title, style: Theme.of(context).textTheme.headlineMedium),
+              const SizedBox(height: 2),
+              Text([cat?.name, r.profileName].whereType<String>().join('  ·  '), style: TextStyle(color: c.muted)),
             ]),
           ),
         ]),
         if (r.expiryDate != null) ...[
-          const SizedBox(height: 12),
-          Align(alignment: Alignment.centerLeft, child: ExpiryBadge(record: r)),
-        ],
-        const SizedBox(height: 16),
-        Card(
-          child: Padding(
-            padding: const EdgeInsets.symmetric(vertical: 4),
-            child: Column(children: [
-              if (r.isSensitive)
-                ListTile(
-                  dense: true,
-                  leading: Icon(hidden ? Icons.lock_outline : Icons.lock_open_outlined),
-                  title: Text(hidden ? 'Sensitive details hidden' : 'Showing sensitive details'),
-                  trailing: TextButton(
-                    onPressed: () => setState(() => _revealed = !_revealed),
-                    child: Text(hidden ? 'Reveal' : 'Hide'),
-                  ),
-                ),
-              for (final (label, value, secret) in rows)
-                _FieldRow(label: label, value: value, masked: secret && hidden),
-              if (rows.isEmpty) const ListTile(title: Text('No details yet')),
-            ]),
-          ),
-        ),
-        if (r.notes != null) ...[
           const SizedBox(height: 16),
-          Text('Notes', style: theme.textTheme.titleSmall),
-          const SizedBox(height: 4),
-          hidden ? const Text('•••••••') : SelectableText(r.notes!),
+          _ExpiryCard(record: r),
         ],
-        const SizedBox(height: 24),
-        Row(children: [
-          Expanded(child: Text('Attachments', style: theme.textTheme.titleSmall)),
-          if (_uploading) const SizedBox(width: 18, height: 18, child: CircularProgressIndicator(strokeWidth: 2)),
+        SectionLabel(
+          'Details',
+          trailing: r.isSensitive
+              ? TextButton.icon(
+                  style: TextButton.styleFrom(padding: EdgeInsets.zero, minimumSize: const Size(0, 30)),
+                  onPressed: () => setState(() => _revealed = !_revealed),
+                  icon: Icon(hidden ? Icons.visibility_rounded : Icons.visibility_off_rounded, size: 18),
+                  label: Text(hidden ? 'Reveal' : 'Hide'),
+                )
+              : null,
+        ),
+        Group(children: [
+          if (r.issueDate != null) _FieldRow(label: 'Issued', value: fmtDate(r.issueDate), masked: false),
+          for (final (label, value, def) in rows)
+            _FieldRow(label: label, value: value, masked: hidden && (def?.isSecret ?? false), phone: def?.type == 'phone'),
+          if (rows.isEmpty && r.issueDate == null)
+            Padding(padding: const EdgeInsets.all(16), child: Text('No details yet. Tap edit to add them.', style: TextStyle(color: c.muted))),
         ]),
-        const SizedBox(height: 8),
-        AsyncView<List<Attachment>>(
-          value: attachments,
-          onRetry: () => ref.invalidate(attachmentsProvider(r.id)),
-          builder: (list) => Column(children: [
-            for (final a in list)
-              Card(
-                margin: const EdgeInsets.only(bottom: 8),
-                child: ListTile(
-                  leading: Icon(a.isImage
-                      ? Icons.image_outlined
-                      : a.isPdf
-                          ? Icons.picture_as_pdf_outlined
-                          : Icons.insert_drive_file_outlined),
-                  title: Text(a.fileName, maxLines: 1, overflow: TextOverflow.ellipsis),
-                  subtitle: Text('${a.sizeLabel} · ${fmtDate(a.createdAt)}'),
-                  onTap: () => _open(a),
-                  trailing: IconButton(
-                    tooltip: 'Delete file',
-                    icon: const Icon(Icons.delete_outline),
-                    onPressed: () => _deleteAttachment(a),
+        SectionLabel('Files', trailing: _uploading ? const SizedBox(width: 16, height: 16, child: CircularProgressIndicator(strokeWidth: 2)) : null),
+        Container(
+          padding: const EdgeInsets.all(14),
+          decoration: BoxDecoration(color: c.surface, borderRadius: BorderRadius.circular(radius), border: Border.all(color: c.line)),
+          child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
+            if (files.isNotEmpty) ...[
+              Wrap(spacing: 12, runSpacing: 12, children: [
+                for (var i = 0; i < files.length; i++)
+                  FileThumb(
+                    file: files[i],
+                    onTap: () => openViewer(context, files, i),
+                    onRemove: () => _deleteAttachment(attachments[i]),
                   ),
-                ),
+              ]),
+              const SizedBox(height: 14),
+            ],
+            Wrap(spacing: 8, runSpacing: 8, children: [
+              OutlinedButton.icon(
+                onPressed: _uploading ? null : () => _pickFiles(r),
+                icon: const Icon(Icons.attach_file_rounded),
+                label: const Text('Add files'),
               ),
+              if (!kIsWeb)
+                OutlinedButton.icon(
+                  onPressed: _uploading ? null : () => _takePhoto(r),
+                  icon: const Icon(Icons.photo_camera_rounded),
+                  label: const Text('Take photo'),
+                ),
+            ]),
           ]),
         ),
-        const SizedBox(height: 4),
-        Wrap(spacing: 8, runSpacing: 8, children: [
-          OutlinedButton.icon(
-            onPressed: _uploading ? null : () => _pickFiles(r),
-            icon: const Icon(Icons.upload_file),
-            label: const Text('Upload files'),
-          ),
-          if (!kIsWeb)
-            OutlinedButton.icon(
-              onPressed: _uploading ? null : () => _takePhoto(r),
-              icon: const Icon(Icons.photo_camera_outlined),
-              label: const Text('Take photo'),
-            ),
-        ]),
+        if (r.notes != null) ...[
+          const SectionLabel('Notes'),
+          Group(padding: const EdgeInsets.all(16), children: [
+            hidden ? Text('••••••••', style: TextStyle(color: c.muted)) : SelectableText(r.notes!, style: const TextStyle(height: 1.5)),
+          ]),
+        ],
+        const SizedBox(height: 16),
+        Text('Updated ${fmtDate(r.updatedAt.toLocal())}', textAlign: TextAlign.center, style: TextStyle(color: c.muted, fontSize: 12)),
       ],
     );
   }
 }
 
-class _FieldRow extends StatelessWidget {
-  const _FieldRow({required this.label, required this.value, required this.masked});
-  final String label;
-  final String value;
-  final bool masked;
+class _ExpiryCard extends StatelessWidget {
+  const _ExpiryCard({required this.record});
+  final VaultRecord record;
 
   @override
   Widget build(BuildContext context) {
-    final shown = masked ? '•' * (value.length.clamp(4, 10)) : value;
-    return ListTile(
-      dense: true,
-      title: Text(label, style: TextStyle(color: Theme.of(context).colorScheme.onSurfaceVariant)),
-      subtitle: Text(shown, style: Theme.of(context).textTheme.bodyLarge),
-      trailing: masked
-          ? null
-          : IconButton(
-              tooltip: 'Copy',
-              icon: const Icon(Icons.copy, size: 18),
-              onPressed: () {
-                Clipboard.setData(ClipboardData(text: value));
-                ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text('$label copied')));
-              },
-            ),
+    final d = record.daysLeft!;
+    final (tone, icon, title) = d < 0
+        ? (Tone.bad, Icons.error_rounded, 'Expired ${-d} ${-d == 1 ? 'day' : 'days'} ago')
+        : d == 0
+            ? (Tone.bad, Icons.error_rounded, 'Expires today')
+            : d <= 30
+                ? (Tone.warn, Icons.schedule_rounded, 'Expires in $d ${d == 1 ? 'day' : 'days'}')
+                : (Tone.good, Icons.verified_rounded, 'Valid');
+    final reminders = record.remindDays.isEmpty ? 'No reminders' : 'Reminders ${record.remindDays.map((x) => '${x}d').join(', ')} before';
+    return NoticeBanner(icon: icon, tone: tone, title: title, subtitle: 'Expiry date ${fmtDate(record.expiryDate)}  ·  $reminders');
+  }
+}
+
+class _FieldRow extends StatelessWidget {
+  const _FieldRow({required this.label, required this.value, required this.masked, this.phone = false});
+  final String label;
+  final String value;
+  final bool masked;
+  final bool phone;
+
+  @override
+  Widget build(BuildContext context) {
+    final c = context.c;
+    final shown = masked ? '•' * value.length.clamp(6, 12) : value;
+    return Padding(
+      padding: const EdgeInsets.fromLTRB(16, 10, 6, 10),
+      child: Row(children: [
+        Expanded(
+          child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+            Text(label, style: TextStyle(fontSize: 12, color: c.muted)),
+            const SizedBox(height: 2),
+            Text(shown, style: TextStyle(fontSize: 15.5, color: c.ink, letterSpacing: masked ? 2 : null)),
+          ]),
+        ),
+        if (!masked)
+          IconButton(
+            tooltip: 'Copy',
+            icon: Icon(Icons.copy_rounded, size: 19, color: c.muted),
+            onPressed: () {
+              Clipboard.setData(ClipboardData(text: value));
+              ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text('$label copied')));
+            },
+          ),
+      ]),
     );
   }
 }

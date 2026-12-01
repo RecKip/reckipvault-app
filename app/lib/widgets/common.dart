@@ -6,6 +6,7 @@ import 'package:intl/intl.dart';
 import '../core/theme.dart';
 import '../data/providers.dart';
 import '../models/models.dart';
+import 'ui.dart';
 
 final dateFmt = DateFormat.yMMMd();
 String fmtDate(DateTime? d) => d == null ? '—' : dateFmt.format(d);
@@ -75,11 +76,13 @@ class PersonAvatar extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final c = personColor(profile.id, Theme.of(context).colorScheme);
+    final col = personColor(profile.id, Theme.of(context).colorScheme);
+    final dark = Theme.of(context).brightness == Brightness.dark;
     return CircleAvatar(
       radius: radius,
-      backgroundColor: c.withValues(alpha: 0.15),
-      child: Text(profile.initials, style: TextStyle(color: c, fontWeight: FontWeight.w600, fontSize: radius * 0.6)),
+      backgroundColor: col.withValues(alpha: dark ? 0.28 : 0.14),
+      child: Text(profile.initials,
+          style: TextStyle(fontFamily: headingFont, color: dark ? Color.lerp(col, Colors.white, 0.45) : col, fontWeight: FontWeight.w700, fontSize: radius * 0.62)),
     );
   }
 }
@@ -94,19 +97,16 @@ class ExpiryBadge extends StatelessWidget {
   Widget build(BuildContext context) {
     final d = record.daysLeft;
     if (d == null) return const SizedBox.shrink();
-    final scheme = Theme.of(context).colorScheme;
-    final (label, fg, bg) = d < 0
-        ? ('Expired ${-d}d ago', scheme.onErrorContainer, scheme.errorContainer)
+    final (label, tone) = d < 0
+        ? ('Expired', Tone.bad)
         : d == 0
-            ? ('Expires today', scheme.onErrorContainer, scheme.errorContainer)
+            ? ('Today', Tone.bad)
             : d <= 30
-                ? ('$d days left', const Color(0xFF633806), const Color(0xFFFAEEDA))
-                : ('Valid', const Color(0xFF27500A), const Color(0xFFEAF3DE));
-    return Container(
-      padding: EdgeInsets.symmetric(horizontal: dense ? 6 : 10, vertical: dense ? 2 : 4),
-      decoration: BoxDecoration(color: bg, borderRadius: BorderRadius.circular(8)),
-      child: Text(label, style: TextStyle(color: fg, fontSize: dense ? 11 : 13, fontWeight: FontWeight.w500)),
-    );
+                ? ('$d ${d == 1 ? 'day' : 'days'}', Tone.warn)
+                : d <= 90
+                    ? (fmtDate(record.expiryDate), Tone.warn)
+                    : ('Valid', Tone.good);
+    return AppBadge(label, tone: tone);
   }
 }
 
@@ -116,15 +116,11 @@ class CategoryIcon extends StatelessWidget {
   final double size;
 
   @override
-  Widget build(BuildContext context) {
-    final color = category == null ? Colors.grey : hexColor(category!.color);
-    return Container(
-      width: size,
-      height: size,
-      decoration: BoxDecoration(color: color.withValues(alpha: 0.12), borderRadius: BorderRadius.circular(10)),
-      child: Icon(categoryIcon(category?.icon ?? 'folder'), color: color, size: size * 0.55),
-    );
-  }
+  Widget build(BuildContext context) => IconTile(
+        icon: categoryIcon(category?.icon ?? 'folder'),
+        color: category == null ? context.c.muted : hexColor(category!.color),
+        size: size,
+      );
 }
 
 /// A record row used in every list.
@@ -138,14 +134,14 @@ class RecordTile extends ConsumerWidget {
     final cat = ref.watch(categoryByIdProvider)[record.categoryId];
     final subtitle = [
       if (showPerson && record.profileName != null) record.profileName!,
-      cat?.name ?? '',
-      if (record.expiryDate != null) 'Expires ${fmtDate(record.expiryDate)}',
-    ].where((s) => s.isNotEmpty).join(' · ');
-    return ListTile(
+      if (record.expiryDate != null) 'Expires ${fmtDate(record.expiryDate)}' else cat?.name ?? '',
+    ].where((s) => s.isNotEmpty).join('  ·  ');
+    return AppRow(
       leading: CategoryIcon(category: cat),
-      title: Text(record.title, maxLines: 1, overflow: TextOverflow.ellipsis),
-      subtitle: Text(subtitle, maxLines: 1, overflow: TextOverflow.ellipsis),
-      trailing: record.daysLeft != null && record.daysLeft! <= 30 ? ExpiryBadge(record: record, dense: true) : null,
+      title: record.title,
+      subtitle: subtitle,
+      trailing: record.daysLeft != null && record.daysLeft! <= 90 ? ExpiryBadge(record: record, dense: true) : null,
+      chevron: record.daysLeft == null || record.daysLeft! > 90,
       onTap: () => context.push('/records/${record.id}'),
     );
   }
@@ -159,15 +155,23 @@ class EmptyState extends StatelessWidget {
   final Widget? action;
 
   @override
-  Widget build(BuildContext context) => Padding(
-        padding: const EdgeInsets.all(32),
-        child: Column(mainAxisSize: MainAxisSize.min, children: [
-          Icon(icon, size: 40, color: Theme.of(context).colorScheme.outline),
-          const SizedBox(height: 12),
-          Text(title, style: Theme.of(context).textTheme.titleMedium, textAlign: TextAlign.center),
-          const SizedBox(height: 4),
-          Text(body, textAlign: TextAlign.center, style: TextStyle(color: Theme.of(context).colorScheme.onSurfaceVariant)),
-          if (action != null) ...[const SizedBox(height: 16), action!],
-        ]),
-      );
+  Widget build(BuildContext context) {
+    final c = context.c;
+    return Padding(
+      padding: const EdgeInsets.symmetric(horizontal: 20, vertical: 36),
+      child: Column(mainAxisSize: MainAxisSize.min, children: [
+        Container(
+          width: 56,
+          height: 56,
+          decoration: BoxDecoration(color: c.surface2, borderRadius: BorderRadius.circular(18)),
+          child: Icon(icon, color: c.accent, size: 28),
+        ),
+        const SizedBox(height: 12),
+        Text(title, style: TextStyle(fontSize: 16, fontWeight: FontWeight.w600, color: c.ink), textAlign: TextAlign.center),
+        const SizedBox(height: 4),
+        Text(body, textAlign: TextAlign.center, style: TextStyle(color: c.muted, fontSize: 14, height: 1.5)),
+        if (action != null) ...[const SizedBox(height: 18), action!],
+      ]),
+    );
+  }
 }

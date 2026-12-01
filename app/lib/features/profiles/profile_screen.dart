@@ -4,7 +4,9 @@ import 'package:go_router/go_router.dart';
 
 import '../../data/providers.dart';
 import '../../models/models.dart';
+import '../../core/theme.dart';
 import '../../widgets/common.dart';
+import '../../widgets/ui.dart';
 import '../cards/cards_strip.dart';
 import '../notes/notes_screen.dart';
 
@@ -97,26 +99,24 @@ class _ProfileScreenState extends ConsumerState<ProfileScreen> {
         onRetry: () => ref.invalidate(profileProvider(widget.profileId)),
         builder: (p) => RefreshIndicator(
           onRefresh: () async => refreshAll(ref),
-          child: ListView(
-            padding: const EdgeInsets.only(bottom: 96),
+          child: PageBody(
+            padding: const EdgeInsets.fromLTRB(18, 0, 18, 110),
             children: [
               _Header(profile: p),
-              Padding(
-                padding: const EdgeInsets.fromLTRB(16, 4, 16, 6),
-                child: Text('Business cards', style: Theme.of(context).textTheme.titleSmall),
-              ),
-              CardsStrip(profileId: p.id),
-              const SizedBox(height: 12),
+              const SectionLabel('Records'),
               AsyncView<List<VaultRecord>>(
                 value: records,
                 onRetry: () => ref.invalidate(recordsForProfileProvider(widget.profileId)),
                 builder: (list) {
                   if (list.isEmpty) {
-                    return const EmptyState(
-                      icon: Icons.note_add_outlined,
-                      title: 'Add the first record',
-                      body: 'ID cards, medical reports, licences, car papers and more.',
-                    );
+                    return Group(children: [
+                      EmptyState(
+                        icon: Icons.note_add_rounded,
+                        title: 'Add the first record',
+                        body: 'ID cards, passports, bank accounts, medical reports, car papers and more.',
+                        action: FilledButton.icon(onPressed: _addRecord, icon: const Icon(Icons.add_rounded), label: const Text('Add record')),
+                      ),
+                    ]);
                   }
                   final usedCats = {for (final r in list) r.categoryId}.map((id) => catById[id]).whereType<Category>().toList()
                     ..sort((a, b) => a.sortOrder.compareTo(b.sortOrder));
@@ -125,10 +125,9 @@ class _ProfileScreenState extends ConsumerState<ProfileScreen> {
                     crossAxisAlignment: CrossAxisAlignment.stretch,
                     children: [
                       SizedBox(
-                        height: 48,
+                        height: 44,
                         child: ListView(
                           scrollDirection: Axis.horizontal,
-                          padding: const EdgeInsets.symmetric(horizontal: 12),
                           children: [
                             Padding(
                               padding: const EdgeInsets.only(right: 6),
@@ -150,11 +149,14 @@ class _ProfileScreenState extends ConsumerState<ProfileScreen> {
                           ],
                         ),
                       ),
-                      for (final r in shown) RecordTile(record: r),
+                      const SizedBox(height: 8),
+                      Group(children: [for (final r in shown) RecordTile(record: r)]),
                     ],
                   );
                 },
               ),
+              const SectionLabel('Business cards'),
+              CardsStrip(profileId: p.id),
               _ProfileNotes(profileId: widget.profileId),
             ],
           ),
@@ -170,44 +172,29 @@ class _Header extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final theme = Theme.of(context);
-    final facts = <(String, String)>[
-      if (profile.relationship != null) ('Relationship', profile.relationship!),
-      if (profile.dateOfBirth != null) ('Born', fmtDate(profile.dateOfBirth)),
-      if (profile.bloodGroup != null) ('Blood group', profile.bloodGroup!),
-      if (profile.emergencyContact != null) ('Emergency', profile.emergencyContact!),
+    final c = context.c;
+    final facts = <(IconData, String, String)>[
+      if (profile.dateOfBirth != null) (Icons.cake_rounded, 'Born', fmtDate(profile.dateOfBirth)),
+      if (profile.bloodGroup != null) (Icons.bloodtype_rounded, 'Blood group', profile.bloodGroup!),
+      if (profile.emergencyContact != null) (Icons.emergency_rounded, 'Emergency contact', profile.emergencyContact!),
     ];
-    return Padding(
-      padding: const EdgeInsets.fromLTRB(16, 0, 16, 12),
-      child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-        Row(children: [
-          PersonAvatar(profile: profile, radius: 32),
-          const SizedBox(width: 16),
-          Expanded(child: Text(profile.fullName, style: theme.textTheme.headlineSmall)),
+    return Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
+      const SizedBox(height: 4),
+      Center(child: PersonAvatar(profile: profile, radius: 40)),
+      const SizedBox(height: 12),
+      Text(profile.fullName, textAlign: TextAlign.center, style: Theme.of(context).textTheme.headlineMedium),
+      if (profile.relationship != null) ...[
+        const SizedBox(height: 6),
+        Center(child: AppBadge(profile.relationship!, tone: Tone.accent)),
+      ],
+      if (facts.isNotEmpty) ...[
+        const SizedBox(height: 16),
+        Group(children: [
+          for (final (icon, label, value) in facts)
+            AppRow(leading: IconTile(icon: icon, size: 34, color: c.muted), title: value, subtitle: label),
         ]),
-        if (facts.isNotEmpty) ...[
-          const SizedBox(height: 16),
-          Wrap(
-            spacing: 8,
-            runSpacing: 8,
-            children: [
-              for (final (label, value) in facts)
-                Container(
-                  padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 8),
-                  decoration: BoxDecoration(
-                    color: theme.colorScheme.surfaceContainerHighest,
-                    borderRadius: BorderRadius.circular(10),
-                  ),
-                  child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-                    Text(label, style: theme.textTheme.labelSmall?.copyWith(color: theme.colorScheme.onSurfaceVariant)),
-                    Text(value, style: theme.textTheme.bodyMedium?.copyWith(fontWeight: FontWeight.w500)),
-                  ]),
-                ),
-            ],
-          ),
-        ],
-      ]),
-    );
+      ],
+    ]);
   }
 }
 
@@ -221,16 +208,14 @@ class _ProfileNotes extends ConsumerWidget {
         .where((n) => n.profileId == profileId)
         .toList();
     return Padding(
-      padding: const EdgeInsets.fromLTRB(12, 20, 12, 0),
+      padding: EdgeInsets.zero,
       child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
-        Row(children: [
-          Expanded(child: Text('Notes', style: Theme.of(context).textTheme.titleSmall)),
-          TextButton.icon(
-            onPressed: () => context.push('/notes/new?profile=$profileId'),
-            icon: const Icon(Icons.add, size: 18),
-            label: const Text('Add note'),
-          ),
-        ]),
+        SectionLabel('Notes',
+            trailing: TextButton(
+              style: TextButton.styleFrom(minimumSize: const Size(0, 28), padding: EdgeInsets.zero),
+              onPressed: () => context.push('/notes/new?profile=$profileId'),
+              child: const Text('Add note'),
+            )),
         if (notes.isEmpty)
           Padding(
             padding: const EdgeInsets.symmetric(vertical: 8),

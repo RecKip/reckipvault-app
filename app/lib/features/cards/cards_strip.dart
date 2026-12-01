@@ -23,7 +23,7 @@ class CardsStrip extends ConsumerWidget {
       height: width * 55 / 85 + 8,
       child: ListView(
         scrollDirection: Axis.horizontal,
-        padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 4),
+        padding: const EdgeInsets.symmetric(vertical: 4),
         children: [
           for (final c in cards)
             Padding(

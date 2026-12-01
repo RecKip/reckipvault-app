@@ -1,0 +1,406 @@
+import 'package:flutter/foundation.dart';
+import 'package:flutter/material.dart';
+import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:go_router/go_router.dart';
+
+import '../../core/settings.dart';
+import '../../core/theme.dart';
+import '../../data/backup.dart';
+import '../../data/local_db.dart';
+import '../../data/providers.dart';
+import '../../widgets/common.dart';
+import '../../widgets/ui.dart';
+import '../lock/lock_gate.dart';
+import '../lock/pin_pad.dart';
+
+const appVersion = '0.2.0';
+
+class SettingsScreen extends ConsumerStatefulWidget {
+  const SettingsScreen({super.key});
+
+  @override
+  ConsumerState<SettingsScreen> createState() => _SettingsScreenState();
+}
+
+class _SettingsScreenState extends ConsumerState<SettingsScreen> {
+  bool _bioAvailable = false;
+
+  @override
+  void initState() {
+    super.initState();
+    biometricAvailable().then((v) {
+      if (mounted) setState(() => _bioAvailable = v);
+    });
+  }
+
+  String _lockLabel(int s) => switch (s) {
+        0 => 'Immediately',
+        60 => 'After 1 minute',
+        300 => 'After 5 minutes',
+        900 => 'After 15 minutes',
+        _ => 'After ${s ~/ 60} minutes',
+      };
+
+  Future<void> _pickAutoLock(Settings s) async {
+    final v = await _choose<int>('Lock RecKip when it\'s in the background', [0, 60, 300, 900], s.autoLockSeconds, _lockLabel);
+    if (v != null) await s.setAutoLockSeconds(v);
+  }
+
+  Future<void> _pickTheme(Settings s) async {
+    final v = await _choose<ThemeMode>('Appearance', ThemeMode.values, s.themeMode, (m) => switch (m) {
+          ThemeMode.system => 'Match device',
+          ThemeMode.light => 'Light',
+          ThemeMode.dark => 'Dark',
+        });
+    if (v != null) await s.setThemeMode(v);
+  }
+
+  Future<void> _pickHour(Settings s) async {
+    final t = await showTimePicker(context: context, initialTime: TimeOfDay(hour: s.reminderHour, minute: 0));
+    if (t != null) {
+      await s.setReminderHour(t.hour);
+      ref.invalidate(reminderSyncProvider);
+    }
+  }
+
+  Future<T?> _choose<T>(String title, List<T> options, T current, String Function(T) label) => showModalBottomSheet<T>(
+        context: context,
+        builder: (c) => SafeArea(
+          child: Padding(
+            padding: const EdgeInsets.fromLTRB(18, 0, 18, 16),
+            child: Column(mainAxisSize: MainAxisSize.min, crossAxisAlignment: CrossAxisAlignment.stretch, children: [
+              Padding(padding: const EdgeInsets.only(bottom: 12), child: Text(title, style: Theme.of(c).textTheme.titleLarge)),
+              Group(children: [
+                for (final o in options)
+                  AppRow(
+                    title: label(o),
+                    trailing: o == current ? Icon(Icons.check_rounded, color: c.c.accent) : null,
+                    onTap: () => Navigator.pop(c, o),
+                  ),
+              ]),
+            ]),
+          ),
+        ),
+      );
+
+  Future<void> _erase(Settings s) async {
+    final ok = await confirm(
+      context,
+      title: 'Erase everything?',
+      message: 'This deletes every person, record, file, note and card on this device, and your PIN. '
+          'It can\'t be undone. Make a backup first if you might need anything.',
+      action: 'Erase',
+    );
+    if (!ok) return;
+    await s.eraseEverything();
+    refreshAll(ref);
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final s = ref.watch(settingsProvider);
+    final c = context.c;
+    final last = Backup.lastBackup;
+    final backupDays = last == null ? null : DateTime.now().difference(last).inDays;
+    final bioLabel = defaultTargetPlatform == TargetPlatform.iOS ? 'Face ID' : 'Fingerprint unlock';
+
+    return Scaffold(
+      body: SafeArea(
+        bottom: false,
+        child: PageBody(children: [
+          const PageHeader(title: 'Settings'),
+          const SizedBox(height: 12),
+
+          // Profile card
+          Material(
+            color: c.surface,
+            shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(radius), side: BorderSide(color: c.line)),
+            clipBehavior: Clip.antiAlias,
+            child: InkWell(
+              onTap: () => context.push('/settings/profile'),
+              child: Padding(
+                padding: const EdgeInsets.all(16),
+                child: Row(children: [
+                  CircleAvatar(
+                    radius: 30,
+                    backgroundColor: c.accentSoft,
+                    child: Text(s.initials, style: TextStyle(fontFamily: headingFont, fontSize: 21, fontWeight: FontWeight.w700, color: c.accentInk)),
+                  ),
+                  const SizedBox(width: 14),
+                  Expanded(
+                    child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+                      Text(s.userName.isEmpty ? 'Add your name' : s.userName, style: Theme.of(context).textTheme.titleLarge),
+                      const SizedBox(height: 2),
+                      Text(
+                        [s.userEmail, s.userPhone].where((x) => x.isNotEmpty).join('  ·  ').ifEmpty('Your profile'),
+                        style: TextStyle(color: c.muted, fontSize: 13.5),
+                      ),
+                    ]),
+                  ),
+                  Icon(Icons.chevron_right_rounded, color: c.muted),
+                ]),
+              ),
+            ),
+          ),
+          const SizedBox(height: 12),
+          Row(children: [
+            Expanded(child: StatTile(value: '${LocalDb.profiles.length}', label: 'people')),
+            const SizedBox(width: 10),
+            Expanded(child: StatTile(value: '${LocalDb.records.length}', label: 'records')),
+            const SizedBox(width: 10),
+            Expanded(child: StatTile(value: '${LocalDb.files.length}', label: 'files')),
+          ]),
+
+          const SectionLabel('Security'),
+          Group(children: [
+            AppRow(
+              leading: const IconTile(icon: Icons.pin_rounded, size: 34),
+              title: 'Change PIN',
+              subtitle: '${s.pinLength}-digit PIN',
+              chevron: true,
+              onTap: () => context.push('/settings/pin'),
+            ),
+            if (_bioAvailable)
+              AppRow(
+                leading: IconTile(icon: defaultTargetPlatform == TargetPlatform.iOS ? Icons.face_rounded : Icons.fingerprint_rounded, size: 34),
+                title: bioLabel,
+                subtitle: 'Unlock without typing your PIN',
+                trailing: Switch(
+                  value: s.biometricEnabled,
+                  onChanged: (on) async {
+                    if (on && !await biometricUnlock('Turn on $biometricName for RecKip')) return;
+                    await s.setBiometric(on);
+                  },
+                ),
+              ),
+            AppRow(
+              leading: const IconTile(icon: Icons.timer_rounded, size: 34),
+              title: 'Auto-lock',
+              subtitle: _lockLabel(s.autoLockSeconds),
+              chevron: true,
+              onTap: () => _pickAutoLock(s),
+            ),
+            AppRow(
+              leading: const IconTile(icon: Icons.lock_rounded, size: 34),
+              title: 'Lock now',
+              onTap: () => LockGate.lockNow(context),
+            ),
+          ]),
+
+          const SectionLabel('Preferences'),
+          Group(children: [
+            AppRow(
+              leading: const IconTile(icon: Icons.dark_mode_rounded, size: 34),
+              title: 'Appearance',
+              subtitle: switch (s.themeMode) {
+                ThemeMode.system => 'Match device',
+                ThemeMode.light => 'Light',
+                ThemeMode.dark => 'Dark',
+              },
+              chevron: true,
+              onTap: () => _pickTheme(s),
+            ),
+            AppRow(
+              leading: const IconTile(icon: Icons.notifications_active_rounded, size: 34),
+              title: 'Reminder time',
+              subtitle: kIsWeb
+                  ? 'Phone notifications use this time'
+                  : 'Expiry alerts arrive at ${TimeOfDay(hour: s.reminderHour, minute: 0).format(context)}',
+              chevron: true,
+              onTap: () => _pickHour(s),
+            ),
+          ]),
+
+          const SectionLabel('Your data'),
+          Group(children: [
+            AppRow(
+              leading: IconTile(
+                icon: Icons.cloud_upload_rounded,
+                size: 34,
+                color: backupDays == null || backupDays > 30 ? c.warn : null,
+              ),
+              title: 'Back up and restore',
+              subtitle: last == null ? 'No backup yet' : 'Last backup ${fmtDate(last)}',
+              trailing: backupDays == null || backupDays > 30 ? const AppBadge('Recommended', tone: Tone.warn) : null,
+              chevron: backupDays != null && backupDays <= 30,
+              onTap: () => context.push('/backup'),
+            ),
+            AppRow(
+              leading: const IconTile(icon: Icons.delete_forever_rounded, size: 34, danger: true),
+              title: 'Erase all data',
+              titleColor: c.bad,
+              subtitle: 'Remove everything from this ${kIsWeb ? 'browser' : 'device'}',
+              onTap: () => _erase(s),
+            ),
+          ]),
+
+          const SectionLabel('About'),
+          Group(children: [
+            AppRow(
+              leading: const IconTile(icon: Icons.info_rounded, size: 34),
+              title: 'RecKip $appVersion',
+              subtitle: 'Records stay on this ${kIsWeb ? 'browser' : 'device'}. No account, no server.',
+            ),
+          ]),
+          const SizedBox(height: 18),
+          Text('Every record, for everyone you care about.',
+              textAlign: TextAlign.center, style: TextStyle(color: c.muted, fontSize: 12)),
+        ]),
+      ),
+    );
+  }
+}
+
+extension on String {
+  String ifEmpty(String other) => isEmpty ? other : this;
+}
+
+// ------------------------------------------------------------------ your profile
+class MyProfileScreen extends ConsumerStatefulWidget {
+  const MyProfileScreen({super.key});
+
+  @override
+  ConsumerState<MyProfileScreen> createState() => _MyProfileScreenState();
+}
+
+class _MyProfileScreenState extends ConsumerState<MyProfileScreen> {
+  final s = Settings.instance;
+  late final _name = TextEditingController(text: s.userName);
+  late final _email = TextEditingController(text: s.userEmail);
+  late final _phone = TextEditingController(text: s.userPhone);
+
+  @override
+  void dispose() {
+    _name.dispose();
+    _email.dispose();
+    _phone.dispose();
+    super.dispose();
+  }
+
+  Future<void> _save() async {
+    await s.setUser(name: _name.text, email: _email.text, phone: _phone.text);
+    if (mounted) context.pop();
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final c = context.c;
+    return Scaffold(
+      appBar: AppBar(title: const Text('Your profile')),
+      body: PageBody(padding: const EdgeInsets.fromLTRB(18, 8, 18, 40), children: [
+        Center(
+          child: CircleAvatar(
+            radius: 44,
+            backgroundColor: c.accentSoft,
+            child: Text(s.initials, style: TextStyle(fontFamily: headingFont, fontSize: 30, fontWeight: FontWeight.w700, color: c.accentInk)),
+          ),
+        ),
+        const SizedBox(height: 20),
+        Container(
+          padding: const EdgeInsets.all(16),
+          decoration: BoxDecoration(color: c.surface, borderRadius: BorderRadius.circular(radius), border: Border.all(color: c.line)),
+          child: Column(children: [
+            TextField(controller: _name, textCapitalization: TextCapitalization.words, decoration: const InputDecoration(labelText: 'Name')),
+            const SizedBox(height: 14),
+            TextField(controller: _email, keyboardType: TextInputType.emailAddress, decoration: const InputDecoration(labelText: 'Email')),
+            const SizedBox(height: 14),
+            TextField(controller: _phone, keyboardType: TextInputType.phone, decoration: const InputDecoration(labelText: 'Phone')),
+          ]),
+        ),
+        const SizedBox(height: 10),
+        Text('Used to greet you and to fill in new business cards. It stays on this device.',
+            style: TextStyle(color: c.muted, fontSize: 13)),
+        const SizedBox(height: 20),
+        FilledButton(onPressed: _save, child: const Text('Save')),
+      ]),
+    );
+  }
+}
+
+// ------------------------------------------------------------------ change PIN
+class ChangePinScreen extends StatefulWidget {
+  const ChangePinScreen({super.key});
+
+  @override
+  State<ChangePinScreen> createState() => _ChangePinScreenState();
+}
+
+enum _PinStep { current, next, confirm }
+
+class _ChangePinScreenState extends State<ChangePinScreen> {
+  final s = Settings.instance;
+  _PinStep _step = _PinStep.current;
+  String _next = '';
+  String? _error;
+  int _len = Settings.instance.pinLength;
+
+  Future<void> _done(String pin) async {
+    switch (_step) {
+      case _PinStep.current:
+        if (s.checkPin(pin)) {
+          setState(() {
+            _error = null;
+            _step = _PinStep.next;
+          });
+        } else {
+          setState(() => _error = 'That\'s not your current PIN.');
+        }
+      case _PinStep.next:
+        setState(() {
+          _next = pin;
+          _error = null;
+          _step = _PinStep.confirm;
+        });
+      case _PinStep.confirm:
+        if (pin != _next) {
+          setState(() {
+            _error = 'The PINs don\'t match. Start again.';
+            _step = _PinStep.next;
+          });
+          return;
+        }
+        await s.setPin(pin);
+        if (mounted) {
+          ScaffoldMessenger.of(context).showSnackBar(const SnackBar(content: Text('PIN changed')));
+          context.pop();
+        }
+    }
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final c = context.c;
+    final title = switch (_step) {
+      _PinStep.current => 'Enter your current PIN',
+      _PinStep.next => 'Choose a new PIN',
+      _PinStep.confirm => 'Enter the new PIN again',
+    };
+    return Scaffold(
+      appBar: AppBar(title: const Text('Change PIN')),
+      body: Center(
+        child: SingleChildScrollView(
+          padding: const EdgeInsets.all(24),
+          child: Column(children: [
+            Text(title, style: Theme.of(context).textTheme.headlineSmall, textAlign: TextAlign.center),
+            const SizedBox(height: 14),
+            if (_step == _PinStep.next)
+              SegmentedButton<int>(
+                segments: const [ButtonSegment(value: 4, label: Text('4 digits')), ButtonSegment(value: 6, label: Text('6 digits'))],
+                selected: {_len},
+                onSelectionChanged: (v) => setState(() => _len = v.first),
+              )
+            else
+              Text(' ', style: TextStyle(color: c.muted)),
+            const SizedBox(height: 22),
+            PinPad(
+              key: ValueKey('$_step-$_len'),
+              length: _step == _PinStep.current ? s.pinLength : _len,
+              error: _error,
+              onComplete: _done,
+            ),
+          ]),
+        ),
+      ),
+    );
+  }
+}

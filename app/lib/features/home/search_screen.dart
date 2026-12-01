@@ -6,6 +6,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import '../../data/providers.dart';
 import '../../models/models.dart';
 import '../../widgets/common.dart';
+import '../../widgets/ui.dart';
 
 class SearchScreen extends ConsumerStatefulWidget {
   const SearchScreen({super.key});
@@ -50,7 +51,7 @@ class _SearchScreenState extends ConsumerState<SearchScreen> {
       appBar: AppBar(
         title: TextField(
           autofocus: true,
-          decoration: const InputDecoration(hintText: 'Passport, lab report, insurance…', border: InputBorder.none),
+          decoration: const InputDecoration(hintText: 'Passport, lab report, account number…', border: InputBorder.none, enabledBorder: InputBorder.none, focusedBorder: InputBorder.none, filled: false),
           onChanged: _onChanged,
         ),
         bottom: _loading
@@ -63,11 +64,9 @@ class _SearchScreenState extends ConsumerState<SearchScreen> {
               title: _query.isEmpty ? 'Search every record' : 'No matches',
               body: 'Searches titles and notes across everyone you can see.',
             )
-          : ListView.separated(
-              itemCount: _results.length,
-              separatorBuilder: (_, __) => const Divider(height: 1),
-              itemBuilder: (_, i) => RecordTile(record: _results[i], showPerson: true),
-            ),
+          : PageBody(padding: const EdgeInsets.fromLTRB(18, 8, 18, 40), children: [
+              Group(children: [for (final r in _results) RecordTile(record: r, showPerson: true)]),
+            ]),
     );
   }
 }

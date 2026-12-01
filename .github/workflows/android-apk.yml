@@ -41,7 +41,7 @@ jobs:
       - name: Analyze and test
         run: |
           flutter analyze --no-fatal-infos --no-fatal-warnings
-          flutter test
+          flutter test --exclude-tags screenshots
 
       - name: Build APK
         run: |

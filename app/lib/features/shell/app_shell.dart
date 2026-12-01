@@ -3,9 +3,10 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 
 import '../../core/notifications.dart';
+import '../../core/theme.dart';
 import '../../data/providers.dart';
 
-/// Bottom navigation (phones) / side rail (tablets, web) for the three tabs.
+/// Bottom tabs on phones; a sidebar on tablets and the web.
 class AppShell extends ConsumerStatefulWidget {
   const AppShell({super.key, required this.shell});
   final StatefulNavigationShell shell;
@@ -13,6 +14,19 @@ class AppShell extends ConsumerStatefulWidget {
   @override
   ConsumerState<AppShell> createState() => _AppShellState();
 }
+
+class _Dest {
+  const _Dest(this.icon, this.selected, this.label);
+  final IconData icon, selected;
+  final String label;
+}
+
+const _dests = [
+  _Dest(Icons.home_outlined, Icons.home_rounded, 'Home'),
+  _Dest(Icons.notifications_outlined, Icons.notifications_rounded, 'Reminders'),
+  _Dest(Icons.sticky_note_2_outlined, Icons.sticky_note_2_rounded, 'Notes'),
+  _Dest(Icons.settings_outlined, Icons.settings_rounded, 'Settings'),
+];
 
 class _AppShellState extends ConsumerState<AppShell> {
   @override
@@ -30,56 +44,117 @@ class _AppShellState extends ConsumerState<AppShell> {
 
   @override
   Widget build(BuildContext context) {
-    ref.watch(reminderSyncProvider); // keep device notifications current
+    ref.watch(reminderSyncProvider); // keep phone notifications current
+    final c = context.c;
 
     final records = ref.watch(allRecordsProvider).valueOrNull ?? const [];
     final notes = ref.watch(notesProvider).valueOrNull ?? const [];
-    final now = DateTime.now();
-    final dueSoon = records.where((r) => r.daysLeft != null && r.daysLeft! <= 30).length +
-        notes.where((n) => n.hasOpenReminder && n.remindAt!.isBefore(now.add(const Duration(days: 30)))).length;
+    final soon = DateTime.now().add(const Duration(days: 30));
+    final due = records.where((r) => r.daysLeft != null && r.daysLeft! <= 30).length +
+        notes.where((n) => n.hasOpenReminder && n.remindAt!.isBefore(soon)).length;
 
-    final reminderIcon = Badge(
-      isLabelVisible: dueSoon > 0,
-      label: Text('$dueSoon'),
-      child: const Icon(Icons.notifications_outlined),
-    );
-    final destinations = <(Widget, Widget, String)>[
-      (const Icon(Icons.home_outlined), const Icon(Icons.home), 'Home'),
-      (reminderIcon, const Icon(Icons.notifications), 'Reminders'),
-      (const Icon(Icons.sticky_note_2_outlined), const Icon(Icons.sticky_note_2), 'Notes'),
-    ];
+    Widget icon(int i, bool selected) {
+      final ic = Icon(selected ? _dests[i].selected : _dests[i].icon);
+      return i == 1 && due > 0 ? Badge(label: Text('$due'), backgroundColor: c.bad, child: ic) : ic;
+    }
 
-    final wide = MediaQuery.sizeOf(context).width >= 800;
-    if (wide) {
+    if (MediaQuery.sizeOf(context).width >= 900) {
       return Scaffold(
         body: Row(children: [
-          NavigationRail(
-            selectedIndex: widget.shell.currentIndex,
-            onDestinationSelected: _go,
-            labelType: NavigationRailLabelType.all,
-            leading: const Padding(
-              padding: EdgeInsets.symmetric(vertical: 12),
-              child: Icon(Icons.folder_shared_outlined, size: 32),
-            ),
-            destinations: [
-              for (final (icon, selected, label) in destinations)
-                NavigationRailDestination(icon: icon, selectedIcon: selected, label: Text(label)),
-            ],
+          Container(
+            width: 248,
+            decoration: BoxDecoration(color: c.nav, border: Border(right: BorderSide(color: c.line))),
+            padding: const EdgeInsets.fromLTRB(14, 22, 14, 18),
+            child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
+              Padding(
+                padding: const EdgeInsets.fromLTRB(6, 0, 6, 22),
+                child: Row(children: [
+                  ClipRRect(
+                    borderRadius: BorderRadius.circular(10),
+                    child: Container(
+                      width: 34,
+                      height: 34,
+                      color: c.accent,
+                      child: Icon(Icons.folder_shared_rounded, color: c.onAccent, size: 20),
+                    ),
+                  ),
+                  const SizedBox(width: 10),
+                  Text('RecKip', style: TextStyle(fontFamily: headingFont, fontSize: 20, fontWeight: FontWeight.w700, color: c.ink)),
+                ]),
+              ),
+              FilledButton.icon(
+                style: FilledButton.styleFrom(minimumSize: const Size(0, 44)),
+                onPressed: () => context.push('/profiles/new'),
+                icon: const Icon(Icons.person_add_alt_1_rounded, size: 20),
+                label: const Text('Add person'),
+              ),
+              const SizedBox(height: 16),
+              for (var i = 0; i < _dests.length; i++)
+                _SideItem(
+                  icon: Icon(i == widget.shell.currentIndex ? _dests[i].selected : _dests[i].icon),
+                  label: _dests[i].label,
+                  selected: i == widget.shell.currentIndex,
+                  count: i == 1 && due > 0 ? '$due' : null,
+                  onTap: () => _go(i),
+                ),
+              const Spacer(),
+              Text('Stored on this device', style: TextStyle(color: c.muted, fontSize: 12), textAlign: TextAlign.center),
+            ]),
           ),
-          const VerticalDivider(width: 1),
           Expanded(child: widget.shell),
         ]),
       );
     }
+
     return Scaffold(
       body: widget.shell,
-      bottomNavigationBar: NavigationBar(
-        selectedIndex: widget.shell.currentIndex,
-        onDestinationSelected: _go,
-        destinations: [
-          for (final (icon, selected, label) in destinations)
-            NavigationDestination(icon: icon, selectedIcon: selected, label: label),
-        ],
+      bottomNavigationBar: DecoratedBox(
+        decoration: BoxDecoration(border: Border(top: BorderSide(color: c.line))),
+        child: NavigationBar(
+          selectedIndex: widget.shell.currentIndex,
+          onDestinationSelected: _go,
+          destinations: [
+            for (var i = 0; i < _dests.length; i++)
+              NavigationDestination(icon: icon(i, false), selectedIcon: icon(i, true), label: _dests[i].label),
+          ],
+        ),
+      ),
+    );
+  }
+}
+
+class _SideItem extends StatelessWidget {
+  const _SideItem({required this.icon, required this.label, required this.selected, required this.onTap, this.count});
+  final Widget icon;
+  final String label;
+  final bool selected;
+  final VoidCallback onTap;
+  final String? count;
+
+  @override
+  Widget build(BuildContext context) {
+    final c = context.c;
+    return Padding(
+      padding: const EdgeInsets.only(bottom: 2),
+      child: Material(
+        color: selected ? c.accentSoft : Colors.transparent,
+        borderRadius: BorderRadius.circular(10),
+        child: InkWell(
+          borderRadius: BorderRadius.circular(10),
+          onTap: onTap,
+          child: Padding(
+            padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 10),
+            child: Row(children: [
+              IconTheme(data: IconThemeData(color: selected ? c.accent : c.muted, size: 22), child: icon),
+              const SizedBox(width: 12),
+              Expanded(
+                child: Text(label,
+                    style: TextStyle(fontSize: 14.5, fontWeight: selected ? FontWeight.w600 : FontWeight.w500, color: selected ? c.accentInk : c.ink)),
+              ),
+              if (count != null) Text(count!, style: TextStyle(color: c.warn, fontSize: 13, fontWeight: FontWeight.w600)),
+            ]),
+          ),
+        ),
       ),
     );
   }

@@ -1,0 +1,360 @@
+import 'package:flutter/material.dart';
+
+import '../core/theme.dart';
+
+/// Shared building blocks in the PassKey Vault / Ledgerly style.
+
+/// Big page title used at the top of tab screens (no app bar).
+class PageHeader extends StatelessWidget {
+  const PageHeader({super.key, required this.title, this.subtitle, this.actions = const []});
+  final String title;
+  final String? subtitle;
+  final List<Widget> actions;
+
+  @override
+  Widget build(BuildContext context) {
+    final c = context.c;
+    return Padding(
+      padding: const EdgeInsets.fromLTRB(4, 8, 0, 4),
+      child: Row(crossAxisAlignment: CrossAxisAlignment.end, children: [
+        Expanded(
+          child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+            if (subtitle != null)
+              Padding(
+                padding: const EdgeInsets.only(bottom: 2),
+                child: Text(subtitle!, style: TextStyle(color: c.muted, fontSize: 14, fontWeight: FontWeight.w500)),
+              ),
+            Text(title, style: Theme.of(context).textTheme.headlineLarge),
+          ]),
+        ),
+        for (final a in actions) Padding(padding: const EdgeInsets.only(left: 8), child: a),
+      ]),
+    );
+  }
+}
+
+/// Small grey section label above a group.
+class SectionLabel extends StatelessWidget {
+  const SectionLabel(this.text, {super.key, this.trailing});
+  final String text;
+  final Widget? trailing;
+
+  @override
+  Widget build(BuildContext context) => Padding(
+        padding: const EdgeInsets.fromLTRB(4, 18, 4, 8),
+        child: Row(children: [
+          Expanded(
+            child: Text(
+              text.toUpperCase(),
+              style: TextStyle(fontSize: 12, fontWeight: FontWeight.w600, letterSpacing: 0.6, color: context.c.muted),
+            ),
+          ),
+          if (trailing != null) trailing!,
+        ]),
+      );
+}
+
+/// White rounded card holding rows separated by hairlines.
+class Group extends StatelessWidget {
+  const Group({super.key, required this.children, this.padding = EdgeInsets.zero});
+  final List<Widget> children;
+  final EdgeInsets padding;
+
+  @override
+  Widget build(BuildContext context) {
+    final c = context.c;
+    final items = <Widget>[];
+    for (var i = 0; i < children.length; i++) {
+      if (i > 0) items.add(Divider(height: 1, thickness: 1, color: c.line));
+      items.add(children[i]);
+    }
+    return Container(
+      decoration: BoxDecoration(
+        color: c.surface,
+        borderRadius: BorderRadius.circular(radius),
+        border: Border.all(color: c.line),
+      ),
+      clipBehavior: Clip.antiAlias,
+      child: Material(
+        type: MaterialType.transparency,
+        child: Padding(padding: padding, child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: items)),
+      ),
+    );
+  }
+}
+
+/// A row inside a [Group].
+class AppRow extends StatelessWidget {
+  const AppRow({
+    super.key,
+    required this.title,
+    this.subtitle,
+    this.leading,
+    this.trailing,
+    this.onTap,
+    this.titleColor,
+    this.chevron = false,
+  });
+  final String title;
+  final String? subtitle;
+  final Widget? leading;
+  final Widget? trailing;
+  final VoidCallback? onTap;
+  final Color? titleColor;
+  final bool chevron;
+
+  @override
+  Widget build(BuildContext context) {
+    final c = context.c;
+    return InkWell(
+      onTap: onTap,
+      child: ConstrainedBox(
+        constraints: const BoxConstraints(minHeight: 58),
+        child: Padding(
+          padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 11),
+          child: Row(children: [
+            if (leading != null) ...[leading!, const SizedBox(width: 12)],
+            Expanded(
+              child: Column(crossAxisAlignment: CrossAxisAlignment.start, mainAxisSize: MainAxisSize.min, children: [
+                Text(title,
+                    maxLines: 2,
+                    overflow: TextOverflow.ellipsis,
+                    style: TextStyle(fontSize: 15, fontWeight: FontWeight.w600, color: titleColor ?? c.ink)),
+                if (subtitle != null && subtitle!.isNotEmpty)
+                  Padding(
+                    padding: const EdgeInsets.only(top: 2),
+                    child: Text(subtitle!,
+                        maxLines: 1, overflow: TextOverflow.ellipsis, style: TextStyle(fontSize: 13, color: c.muted)),
+                  ),
+              ]),
+            ),
+            if (trailing != null) ...[const SizedBox(width: 10), trailing!],
+            if (chevron) ...[const SizedBox(width: 6), Icon(Icons.chevron_right_rounded, color: c.muted, size: 22)],
+          ]),
+        ),
+      ),
+    );
+  }
+}
+
+/// Rounded square with a tinted background and an icon.
+class IconTile extends StatelessWidget {
+  const IconTile({super.key, required this.icon, this.color, this.size = 40, this.danger = false});
+  final IconData icon;
+  final Color? color;
+  final double size;
+  final bool danger;
+
+  @override
+  Widget build(BuildContext context) {
+    final c = context.c;
+    final fg = danger ? c.bad : (color ?? c.accent);
+    final dark = Theme.of(context).brightness == Brightness.dark;
+    return Container(
+      width: size,
+      height: size,
+      decoration: BoxDecoration(
+        color: danger ? c.badSoft : fg.withValues(alpha: dark ? 0.22 : 0.12),
+        borderRadius: BorderRadius.circular(size * 0.3),
+      ),
+      child: Icon(icon, color: fg, size: size * 0.52),
+    );
+  }
+}
+
+enum Tone { good, warn, bad, accent, muted }
+
+(Color fg, Color bg) toneColors(BuildContext context, Tone t) {
+  final c = context.c;
+  return switch (t) {
+    Tone.good => (c.good, c.goodSoft),
+    Tone.warn => (c.warn, c.warnSoft),
+    Tone.bad => (c.bad, c.badSoft),
+    Tone.accent => (c.accentInk, c.accentSoft),
+    Tone.muted => (c.muted, c.surface2),
+  };
+}
+
+/// Small status pill.
+class AppBadge extends StatelessWidget {
+  const AppBadge(this.text, {super.key, this.tone = Tone.muted});
+  final String text;
+  final Tone tone;
+
+  @override
+  Widget build(BuildContext context) {
+    final (fg, bg) = toneColors(context, tone);
+    return Container(
+      padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 3),
+      decoration: BoxDecoration(color: bg, borderRadius: BorderRadius.circular(6)),
+      child: Text(text, style: TextStyle(color: fg, fontSize: 11.5, fontWeight: FontWeight.w600)),
+    );
+  }
+}
+
+/// Coloured notice with an icon, e.g. "3 documents need attention".
+class NoticeBanner extends StatelessWidget {
+  const NoticeBanner({super.key, required this.icon, required this.title, this.subtitle, this.tone = Tone.warn, this.onTap});
+  final IconData icon;
+  final String title;
+  final String? subtitle;
+  final Tone tone;
+  final VoidCallback? onTap;
+
+  @override
+  Widget build(BuildContext context) {
+    final c = context.c;
+    final (fg, bg) = toneColors(context, tone);
+    return Material(
+      color: bg,
+      shape: RoundedRectangleBorder(
+        borderRadius: BorderRadius.circular(16),
+        side: BorderSide(color: fg.withValues(alpha: 0.3)),
+      ),
+      clipBehavior: Clip.antiAlias,
+      child: InkWell(
+        onTap: onTap,
+        child: Padding(
+          padding: const EdgeInsets.all(14),
+          child: Row(children: [
+            Container(
+              width: 36,
+              height: 36,
+              decoration: BoxDecoration(color: fg, borderRadius: BorderRadius.circular(10)),
+              child: Icon(icon, color: c.bg, size: 20),
+            ),
+            const SizedBox(width: 12),
+            Expanded(
+              child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+                Text(title, style: TextStyle(fontSize: 15, fontWeight: FontWeight.w600, color: c.ink)),
+                if (subtitle != null)
+                  Text(subtitle!, style: TextStyle(fontSize: 13, color: c.muted)),
+              ]),
+            ),
+            if (onTap != null) Icon(Icons.chevron_right_rounded, color: c.muted),
+          ]),
+        ),
+      ),
+    );
+  }
+}
+
+/// Big number with a label (summary tiles on Home).
+class StatTile extends StatelessWidget {
+  const StatTile({super.key, required this.value, required this.label, this.tone, this.onTap});
+  final String value;
+  final String label;
+  final Tone? tone;
+  final VoidCallback? onTap;
+
+  @override
+  Widget build(BuildContext context) {
+    final c = context.c;
+    final (fg, bg) = tone == null ? (c.ink, c.surface) : toneColors(context, tone!);
+    return Material(
+      color: bg,
+      shape: RoundedRectangleBorder(
+        borderRadius: BorderRadius.circular(16),
+        side: BorderSide(color: tone == null ? c.line : Colors.transparent),
+      ),
+      clipBehavior: Clip.antiAlias,
+      child: InkWell(
+        onTap: onTap,
+        child: Padding(
+          padding: const EdgeInsets.all(14),
+          child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+            Text(value, style: TextStyle(fontFamily: headingFont, fontSize: 28, fontWeight: FontWeight.w700, color: fg, height: 1.1)),
+            const SizedBox(height: 4),
+            Text(label, style: TextStyle(fontSize: 13, color: tone == null ? c.muted : fg)),
+          ]),
+        ),
+      ),
+    );
+  }
+}
+
+/// Square icon button with a hairline border (header actions).
+class IconBtn extends StatelessWidget {
+  const IconBtn({super.key, required this.icon, required this.tooltip, required this.onPressed, this.accent = false});
+  final IconData icon;
+  final String tooltip;
+  final VoidCallback? onPressed;
+  final bool accent;
+
+  @override
+  Widget build(BuildContext context) {
+    final c = context.c;
+    return Tooltip(
+      message: tooltip,
+      child: Material(
+        color: c.surface,
+        shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(14), side: BorderSide(color: c.line)),
+        clipBehavior: Clip.antiAlias,
+        child: InkWell(
+          onTap: onPressed,
+          child: SizedBox(width: 44, height: 44, child: Icon(icon, size: 22, color: accent ? c.accent : c.ink)),
+        ),
+      ),
+    );
+  }
+}
+
+/// Centered page body with the same max width as the other apps.
+class PageBody extends StatelessWidget {
+  const PageBody({super.key, required this.children, this.padding, this.controller});
+  final List<Widget> children;
+  final EdgeInsets? padding;
+  final ScrollController? controller;
+
+  @override
+  Widget build(BuildContext context) => Align(
+        alignment: Alignment.topCenter,
+        child: ConstrainedBox(
+          constraints: const BoxConstraints(maxWidth: 680),
+          child: ListView(
+            controller: controller,
+            padding: padding ?? const EdgeInsets.fromLTRB(18, 12, 18, 110),
+            children: children,
+          ),
+        ),
+      );
+}
+
+/// RecKip mark with soft accent rings (lock and welcome screens).
+class AppLogo extends StatelessWidget {
+  const AppLogo({super.key, this.size = 96});
+  final double size;
+
+  @override
+  Widget build(BuildContext context) {
+    final c = context.c;
+    return Container(
+      width: size,
+      height: size,
+      decoration: BoxDecoration(
+        color: c.surface,
+        borderRadius: BorderRadius.circular(size * 0.31),
+        border: Border.all(color: c.border),
+        boxShadow: [
+          BoxShadow(color: c.accent.withValues(alpha: 0.08), spreadRadius: 10),
+          BoxShadow(color: c.accent.withValues(alpha: 0.04), spreadRadius: 22),
+        ],
+      ),
+      child: Center(
+        child: Stack(clipBehavior: Clip.none, children: [
+          Icon(Icons.folder_shared_rounded, color: c.accent, size: size * 0.5),
+          Positioned(
+            right: -size * 0.06,
+            bottom: -size * 0.04,
+            child: Container(
+              width: size * 0.22,
+              height: size * 0.22,
+              decoration: BoxDecoration(color: const Color(0xFFEF9F27), shape: BoxShape.circle, border: Border.all(color: c.surface, width: 2)),
+              child: Icon(Icons.schedule_rounded, size: size * 0.14, color: Colors.white),
+            ),
+          ),
+        ]),
+      ),
+    );
+  }
+}

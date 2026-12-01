@@ -5,6 +5,7 @@ import 'package:timezone/data/latest_all.dart' as tzdata;
 import 'package:timezone/timezone.dart' as tz;
 
 import '../models/models.dart';
+import 'settings.dart';
 
 /// On-device reminders (Android/iOS). Every sync cancels and re-schedules
 /// the next [maxScheduled] alerts, so edits and deletes are always reflected.
@@ -14,7 +15,6 @@ class NotificationService {
   static final instance = NotificationService._();
 
   static const maxScheduled = 60; // iOS allows 64 pending
-  static const alertHour = 9; // expiry alerts fire at 9:00 local time
 
   final _plugin = FlutterLocalNotificationsPlugin();
   bool _ready = false;
@@ -53,6 +53,14 @@ class NotificationService {
 
   Future<void> requestPermission() async {
     if (!supported) return;
+    try {
+      await _requestPermission();
+    } catch (_) {
+      // No notification support on this device: reminders still show in the app.
+    }
+  }
+
+  Future<void> _requestPermission() async {
     await init();
     await _plugin
         .resolvePlatformSpecificImplementation<AndroidFlutterLocalNotificationsPlugin>()
@@ -65,16 +73,24 @@ class NotificationService {
   /// Route to open when the app was launched by tapping a notification.
   Future<String?> launchRoute() async {
     if (!supported) return null;
-    await init();
-    final details = await _plugin.getNotificationAppLaunchDetails();
-    if (details?.didNotificationLaunchApp ?? false) return details!.notificationResponse?.payload;
+    try {
+      await init();
+      final details = await _plugin.getNotificationAppLaunchDetails();
+      if (details?.didNotificationLaunchApp ?? false) return details!.notificationResponse?.payload;
+    } catch (_) {}
     return null;
   }
 
   Future<void> sync({required List<VaultRecord> records, required List<Note> notes}) async {
     if (!supported) return;
+    try {
+      await _sync(records, notes);
+    } catch (_) {}
+  }
+
+  Future<void> _sync(List<VaultRecord> records, List<Note> notes) async {
     await init();
-    final alerts = upcomingAlerts(records: records, notes: notes, now: DateTime.now())
+    final alerts = upcomingAlerts(records: records, notes: notes, now: DateTime.now(), hour: Settings.instance.reminderHour)
         .take(maxScheduled)
         .toList();
     await _plugin.cancelAll();
@@ -117,6 +133,7 @@ List<Alert> upcomingAlerts({
   required List<VaultRecord> records,
   required List<Note> notes,
   required DateTime now,
+  int hour = 9, // expiry alerts fire at this local hour
 }) {
   final out = <Alert>[];
   for (final r in records) {
@@ -125,7 +142,7 @@ List<Alert> upcomingAlerts({
     final who = r.profileName == null ? '' : ' (${r.profileName})';
     for (final d in r.remindDays) {
       final day = exp.subtract(Duration(days: d));
-      final at = DateTime(day.year, day.month, day.day, NotificationService.alertHour);
+      final at = DateTime(day.year, day.month, day.day, hour);
       if (!at.isAfter(now)) continue;
       out.add(Alert(
         at,
@@ -135,7 +152,7 @@ List<Alert> upcomingAlerts({
       ));
     }
     // and on the day itself
-    final onDay = DateTime(exp.year, exp.month, exp.day, NotificationService.alertHour);
+    final onDay = DateTime(exp.year, exp.month, exp.day, hour);
     if (onDay.isAfter(now)) {
       out.add(Alert(onDay, '${r.title}$who expires today', 'Renew it or update the expiry date.', '/records/${r.id}'));
     }

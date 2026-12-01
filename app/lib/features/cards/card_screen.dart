@@ -44,7 +44,7 @@ class _CardScreenState extends ConsumerState<CardScreen> {
       final image = await boundary.toImage(pixelRatio: 3);
       final data = await image.toByteData(format: ui.ImageByteFormat.png);
       final bytes = data!.buffer.asUint8List();
-      await saveOrShareFile(bytes, '${_fileBase(c)}_card.png', 'image/png', origin: origin);
+      await shareFile(bytes, '${_fileBase(c)}_card.png', 'image/png', origin: origin);
     } catch (e) {
       if (mounted) showError(context, e);
     } finally {
@@ -56,7 +56,7 @@ class _CardScreenState extends ConsumerState<CardScreen> {
     setState(() => _busy = 'vcf');
     try {
       final bytes = Uint8List.fromList(utf8.encode(buildVCard(c)));
-      await saveOrShareFile(bytes, '${_fileBase(c)}.vcf', 'text/vcard', origin: origin);
+      await shareFile(bytes, '${_fileBase(c)}.vcf', 'text/vcard', origin: origin);
     } catch (e) {
       if (mounted) showError(context, e);
     } finally {

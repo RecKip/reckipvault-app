@@ -10,6 +10,7 @@ import '../features/home/search_screen.dart';
 import '../features/notes/note_editor_screen.dart';
 import '../features/notes/notes_screen.dart';
 import '../features/reminders/reminders_screen.dart';
+import '../features/settings/settings_screen.dart';
 import '../features/shell/app_shell.dart';
 import '../features/profiles/profile_form_screen.dart';
 import '../features/profiles/profile_screen.dart';
@@ -21,12 +22,15 @@ final routerProvider = Provider<GoRouter>((ref) {
     initialLocation: '/',
     routes: [
       GoRoute(path: '/backup', builder: (_, __) => const BackupScreen()),
+      GoRoute(path: '/settings/profile', builder: (_, __) => const MyProfileScreen()),
+      GoRoute(path: '/settings/pin', builder: (_, __) => const ChangePinScreen()),
       StatefulShellRoute.indexedStack(
         builder: (_, __, shell) => AppShell(shell: shell),
         branches: [
           StatefulShellBranch(routes: [GoRoute(path: '/', builder: (_, __) => const HomeScreen())]),
           StatefulShellBranch(routes: [GoRoute(path: '/reminders', builder: (_, __) => const RemindersScreen())]),
           StatefulShellBranch(routes: [GoRoute(path: '/notes', builder: (_, __) => const NotesScreen())]),
+          StatefulShellBranch(routes: [GoRoute(path: '/settings', builder: (_, __) => const SettingsScreen())]),
         ],
       ),
       GoRoute(

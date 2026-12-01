@@ -4,7 +4,9 @@ import 'package:go_router/go_router.dart';
 
 import '../../data/providers.dart';
 import '../../models/models.dart';
+import '../../core/theme.dart';
 import '../../widgets/common.dart';
+import '../../widgets/ui.dart';
 
 /// The documents people most often need to renew, per person:
 /// national ID card, passport and driving licence — with expiry status at a glance.
@@ -22,12 +24,9 @@ class KeyDocumentsCard extends ConsumerWidget {
     final identity = catId('identity');
     final driving = catId('driving');
 
-    return Padding(
-      padding: const EdgeInsets.symmetric(horizontal: 12),
-      child: Card(
-        child: Column(children: [
-          for (final p in profiles) ...[
-            if (p != profiles.first) const Divider(height: 1),
+    return Group(
+        children: [
+          for (final p in profiles)
             Padding(
               padding: const EdgeInsets.fromLTRB(12, 10, 12, 10),
               child: Row(crossAxisAlignment: CrossAxisAlignment.start, children: [
@@ -58,9 +57,7 @@ class KeyDocumentsCard extends ConsumerWidget {
                 ),
               ]),
             ),
-          ],
-        ]),
-      ),
+        ],
     );
   }
 
@@ -91,16 +88,16 @@ class _DocChip extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final scheme = Theme.of(context).colorScheme;
     final r = record;
-    final (String text, Color fg, Color bg) = switch (r?.daysLeft) {
-      _ when r == null => ('Add', scheme.onSurfaceVariant, scheme.surfaceContainerHighest),
-      null => ('No expiry', scheme.onSurfaceVariant, scheme.surfaceContainerHighest),
-      int d when d < 0 => ('Expired', scheme.onErrorContainer, scheme.errorContainer),
-      int d when d <= 30 => ('$d days', const Color(0xFF633806), const Color(0xFFFAEEDA)),
-      int d when d <= 90 => (fmtDate(r!.expiryDate), const Color(0xFF633806), const Color(0xFFFAEEDA)),
-      _ => (fmtDate(r!.expiryDate), const Color(0xFF27500A), const Color(0xFFEAF3DE)),
+    final (String text, Tone tone) = switch (r?.daysLeft) {
+      _ when r == null => ('Add', Tone.muted),
+      null => ('No expiry', Tone.accent),
+      int d when d < 0 => ('Expired', Tone.bad),
+      int d when d <= 30 => ('$d days', Tone.warn),
+      int d when d <= 90 => (fmtDate(r!.expiryDate), Tone.warn),
+      _ => (fmtDate(r!.expiryDate), Tone.good),
     };
+    final (fg, bg) = toneColors(context, tone);
     return InkWell(
       borderRadius: BorderRadius.circular(8),
       onTap: () => context.push(r == null ? addRoute : '/records/${r.id}'),
@@ -108,7 +105,7 @@ class _DocChip extends StatelessWidget {
         padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 6),
         decoration: BoxDecoration(color: bg, borderRadius: BorderRadius.circular(8)),
         child: Row(mainAxisSize: MainAxisSize.min, children: [
-          if (r == null) ...[Icon(Icons.add, size: 14, color: fg), const SizedBox(width: 4)],
+          if (r == null) ...[Icon(Icons.add_rounded, size: 14, color: fg), const SizedBox(width: 4)],
           Text('$label · $text', style: TextStyle(color: fg, fontSize: 12, fontWeight: FontWeight.w500)),
         ]),
       ),

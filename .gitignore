@@ -26,3 +26,6 @@ public_site/
 *.iml
 .DS_Store
 node_modules/
+
+# Rendered by the screenshots workflow (published on the `screenshots` branch)
+app/test/screens/

@@ -4,6 +4,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import '../../data/providers.dart';
 import '../../models/models.dart';
 import '../../widgets/common.dart';
+import '../../widgets/ui.dart';
 
 /// All records in one category, across everyone you can see.
 class CategoryRecordsScreen extends ConsumerWidget {
@@ -25,11 +26,9 @@ class CategoryRecordsScreen extends ConsumerWidget {
                 title: 'No ${cat?.name.toLowerCase() ?? ''} records yet',
                 body: 'Open a person and add one from there.',
               )
-            : ListView.separated(
-                itemCount: list.length,
-                separatorBuilder: (_, __) => const Divider(height: 1),
-                itemBuilder: (_, i) => RecordTile(record: list[i], showPerson: true),
-              ),
+            : PageBody(padding: const EdgeInsets.fromLTRB(18, 8, 18, 40), children: [
+                Group(children: [for (final r in list) RecordTile(record: r, showPerson: true)]),
+              ]),
       ),
     );
   }

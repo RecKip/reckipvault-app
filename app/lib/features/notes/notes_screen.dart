@@ -7,6 +7,7 @@ import '../../core/theme.dart';
 import '../../data/providers.dart';
 import '../../models/models.dart';
 import '../../widgets/common.dart';
+import '../../widgets/ui.dart';
 
 class NotesScreen extends ConsumerStatefulWidget {
   const NotesScreen({super.key});
@@ -24,74 +25,69 @@ class _NotesScreenState extends ConsumerState<NotesScreen> {
     final notes = ref.watch(notesProvider);
     final profiles = ref.watch(profilesProvider).valueOrNull ?? const <Profile>[];
 
+    final c = context.c;
     return Scaffold(
-      appBar: AppBar(title: const Text('Notes')),
       floatingActionButton: FloatingActionButton.extended(
         onPressed: () => context.push(
           _profileFilter == null || _profileFilter!.isEmpty ? '/notes/new' : '/notes/new?profile=$_profileFilter',
         ),
-        icon: const Icon(Icons.edit_note),
+        icon: const Icon(Icons.edit_note_rounded),
         label: const Text('New note'),
       ),
-      body: Column(children: [
-        Padding(
-          padding: const EdgeInsets.fromLTRB(16, 4, 16, 8),
-          child: TextField(
-            decoration: const InputDecoration(
-              prefixIcon: Icon(Icons.search),
-              hintText: 'Search notes',
-              isDense: true,
-            ),
-            onChanged: (v) => setState(() => _query = v.trim().toLowerCase()),
-          ),
-        ),
-        SizedBox(
-          height: 44,
-          child: ListView(
-            scrollDirection: Axis.horizontal,
-            padding: const EdgeInsets.symmetric(horizontal: 12),
-            children: [
-              _chip('All', null),
-              _chip('Personal', ''),
-              for (final p in profiles) _chip(p.fullName.split(' ').first, p.id),
-            ],
-          ),
-        ),
-        Expanded(
-          child: AsyncView<List<Note>>(
-            value: notes,
-            onRetry: () => ref.invalidate(notesProvider),
-            builder: (list) {
-              final shown = list.where((n) {
-                if (_profileFilter != null) {
-                  if (_profileFilter!.isEmpty && n.profileId != null) return false;
-                  if (_profileFilter!.isNotEmpty && n.profileId != _profileFilter) return false;
-                }
-                if (_query.isEmpty) return true;
-                return n.title.toLowerCase().contains(_query) || n.body.toLowerCase().contains(_query);
-              }).toList();
-              if (shown.isEmpty) {
-                return EmptyState(
-                  icon: Icons.sticky_note_2_outlined,
-                  title: list.isEmpty ? 'Write your first note' : 'No matching notes',
-                  body: 'Jot down anything: doctor advice, renewal steps, account details to remember.',
-                );
+      body: SafeArea(
+        bottom: false,
+        child: AsyncView<List<Note>>(
+          value: notes,
+          onRetry: () => ref.invalidate(notesProvider),
+          builder: (list) {
+            final shown = list.where((n) {
+              if (_profileFilter != null) {
+                if (_profileFilter!.isEmpty && n.profileId != null) return false;
+                if (_profileFilter!.isNotEmpty && n.profileId != _profileFilter) return false;
               }
-              return RefreshIndicator(
-                onRefresh: () async => refreshAll(ref),
-                child: ListView.builder(
-                  padding: const EdgeInsets.fromLTRB(12, 4, 12, 96),
-                  itemCount: shown.length,
-                  itemBuilder: (_, i) => Padding(
-                    padding: const EdgeInsets.only(bottom: 8),
-                    child: NoteCard(note: shown[i]),
+              if (_query.isEmpty) return true;
+              return n.title.toLowerCase().contains(_query) || n.body.toLowerCase().contains(_query);
+            }).toList();
+            return RefreshIndicator(
+              onRefresh: () async => refreshAll(ref),
+              child: PageBody(children: [
+                PageHeader(title: 'Notes', subtitle: list.isEmpty ? null : '${list.length} ${list.length == 1 ? 'note' : 'notes'}'),
+                const SizedBox(height: 14),
+                TextField(
+                  decoration: InputDecoration(
+                    prefixIcon: const Icon(Icons.search_rounded),
+                    hintText: 'Search notes',
+                    fillColor: c.surface,
+                    enabledBorder: OutlineInputBorder(borderRadius: BorderRadius.circular(14), borderSide: BorderSide(color: c.line)),
+                  ),
+                  onChanged: (v) => setState(() => _query = v.trim().toLowerCase()),
+                ),
+                const SizedBox(height: 12),
+                SizedBox(
+                  height: 38,
+                  child: ListView(
+                    scrollDirection: Axis.horizontal,
+                    children: [
+                      _chip('All', null),
+                      _chip('Personal', ''),
+                      for (final p in profiles) _chip(p.fullName.split(' ').first, p.id),
+                    ],
                   ),
                 ),
-              );
-            },
-          ),
+                const SizedBox(height: 14),
+                if (shown.isEmpty)
+                  EmptyState(
+                    icon: Icons.sticky_note_2_rounded,
+                    title: list.isEmpty ? 'Write your first note' : 'No matching notes',
+                    body: 'Doctor\'s advice, renewal steps, sizes, school details: anything worth keeping.',
+                  ),
+                for (final n in shown)
+                  Padding(padding: const EdgeInsets.only(bottom: 10), child: NoteCard(note: n)),
+              ]),
+            );
+          },
         ),
-      ]),
+      ),
     );
   }
 
@@ -99,6 +95,10 @@ class _NotesScreenState extends ConsumerState<NotesScreen> {
         padding: const EdgeInsets.only(right: 6),
         child: ChoiceChip(
           label: Text(label),
+          labelStyle: TextStyle(
+            color: _profileFilter == value ? context.c.onAccent : context.c.ink,
+            fontWeight: _profileFilter == value ? FontWeight.w600 : FontWeight.w500,
+          ),
           selected: _profileFilter == value,
           onSelected: (_) => setState(() => _profileFilter = value),
         ),

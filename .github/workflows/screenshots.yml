@@ -1,0 +1,43 @@
+name: Screenshots
+
+# Renders the main screens to PNG and publishes them on the `screenshots`
+# branch, so the design can be reviewed without installing the app.
+on:
+  push:
+    branches: [main]
+    paths: ['app/**', '.github/workflows/screenshots.yml']
+  workflow_dispatch:
+
+jobs:
+  shots:
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write
+    defaults:
+      run:
+        working-directory: app
+    steps:
+      - uses: actions/checkout@v5
+      - uses: subosito/flutter-action@v2
+        with:
+          channel: stable
+          cache: true
+      - run: flutter pub get
+      - name: Render screens
+        run: |
+          set +e
+          flutter test --tags screenshots --update-goldens test/screenshots_test.dart
+          echo "status=$?" >> "$GITHUB_ENV"
+      - name: Publish to the screenshots branch
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          cd test/screens
+          ls -la
+          git init -q
+          git checkout -q -b screenshots
+          git add .
+          git -c user.name="github-actions" -c user.email="actions@github.com" commit -qm "Screens for ${GITHUB_SHA::7}"
+          git push -qf "https://x-access-token:${GH_TOKEN}@github.com/${{ github.repository }}" screenshots
+      - name: Fail if any screen didn't render
+        run: exit ${status:-0}

@@ -5,7 +5,9 @@ import 'package:intl/intl.dart';
 
 import '../../data/providers.dart';
 import '../../models/models.dart';
+import '../../core/theme.dart';
 import '../../widgets/common.dart';
+import '../../widgets/ui.dart';
 
 enum _Filter { all, documents, notes }
 
@@ -34,13 +36,12 @@ class _RemindersScreenState extends ConsumerState<RemindersScreen> {
     final notes = ref.watch(notesProvider);
 
     return Scaffold(
-      appBar: AppBar(title: const Text('Reminders')),
       floatingActionButton: FloatingActionButton.extended(
         onPressed: () => context.push('/notes/new?reminder=1'),
         icon: const Icon(Icons.add_alarm),
         label: const Text('Add reminder'),
       ),
-      body: AsyncView<List<VaultRecord>>(
+      body: SafeArea(bottom: false, child: AsyncView<List<VaultRecord>>(
         value: records,
         onRetry: () => ref.invalidate(allRecordsProvider),
         builder: (recs) => AsyncView<List<Note>>(
@@ -48,7 +49,7 @@ class _RemindersScreenState extends ConsumerState<RemindersScreen> {
           onRetry: () => ref.invalidate(notesProvider),
           builder: (nts) => _timeline(context, recs, nts),
         ),
-      ),
+      )),
     );
   }
 
@@ -84,11 +85,12 @@ class _RemindersScreenState extends ConsumerState<RemindersScreen> {
 
     return RefreshIndicator(
       onRefresh: () async => refreshAll(ref),
-      child: ListView(
-        padding: const EdgeInsets.only(bottom: 96),
+      child: PageBody(
         children: [
-          Padding(
-            padding: const EdgeInsets.fromLTRB(16, 4, 16, 8),
+          const PageHeader(title: 'Reminders'),
+          const SizedBox(height: 14),
+          SizedBox(
+            width: double.infinity,
             child: SegmentedButton<_Filter>(
               segments: const [
                 ButtonSegment(value: _Filter.all, label: Text('All')),
@@ -107,16 +109,10 @@ class _RemindersScreenState extends ConsumerState<RemindersScreen> {
             ),
           for (final e in groups.entries)
             if (e.value.isNotEmpty) ...[
-              Padding(
-                padding: const EdgeInsets.fromLTRB(16, 16, 16, 4),
-                child: Text(
-                  '${e.key} (${e.value.length})',
-                  style: Theme.of(context).textTheme.titleSmall?.copyWith(
-                        color: e.key == 'Overdue' ? Theme.of(context).colorScheme.error : null,
-                      ),
-                ),
-              ),
-              for (final i in e.value) i.record != null ? _RecordRow(record: i.record!) : _NoteRow(note: i.note!),
+              SectionLabel('${e.key}  ·  ${e.value.length}'),
+              Group(children: [
+                for (final i in e.value) i.record != null ? _RecordRow(record: i.record!) : _NoteRow(note: i.note!),
+              ]),
             ],
         ],
       ),
@@ -131,14 +127,10 @@ class _RecordRow extends ConsumerWidget {
   @override
   Widget build(BuildContext context, WidgetRef ref) {
     final cat = ref.watch(categoryByIdProvider)[record.categoryId];
-    return ListTile(
+    return AppRow(
       leading: CategoryIcon(category: cat),
-      title: Text(record.title, maxLines: 1, overflow: TextOverflow.ellipsis),
-      subtitle: Text(
-        [record.profileName, 'Expires ${fmtDate(record.expiryDate)}'].whereType<String>().join(' · '),
-        maxLines: 1,
-        overflow: TextOverflow.ellipsis,
-      ),
+      title: record.title,
+      subtitle: [record.profileName, 'Expires ${fmtDate(record.expiryDate)}'].whereType<String>().join('  ·  '),
       trailing: ExpiryBadge(record: record, dense: true),
       onTap: () => context.push('/records/${record.id}'),
     );
@@ -153,24 +145,14 @@ class _NoteRow extends ConsumerWidget {
   Widget build(BuildContext context, WidgetRef ref) {
     final when = note.remindAt!;
     final overdue = when.isBefore(DateTime.now());
-    return ListTile(
-      leading: Container(
-        width: 40,
-        height: 40,
-        decoration: BoxDecoration(
-          color: Theme.of(context).colorScheme.secondaryContainer,
-          borderRadius: BorderRadius.circular(10),
-        ),
-        child: Icon(Icons.alarm, color: Theme.of(context).colorScheme.onSecondaryContainer),
-      ),
-      title: Text(note.displayTitle, maxLines: 1, overflow: TextOverflow.ellipsis),
-      subtitle: Text(
-        [note.profileName, '${fmtDate(when)}, ${DateFormat.jm().format(when)}'].whereType<String>().join(' · '),
-        style: overdue ? TextStyle(color: Theme.of(context).colorScheme.error) : null,
-      ),
+    return AppRow(
+      leading: const IconTile(icon: Icons.alarm_rounded),
+      title: note.displayTitle,
+      subtitle: [note.profileName, '${fmtDate(when)}, ${DateFormat.jm().format(when)}'].whereType<String>().join('  ·  '),
+      titleColor: overdue ? context.c.bad : null,
       trailing: IconButton(
         tooltip: 'Mark done',
-        icon: const Icon(Icons.check_circle_outline),
+        icon: Icon(Icons.check_circle_outline_rounded, color: context.c.good),
         onPressed: () async {
           try {
             await ref.read(notesRepoProvider).setDone(note.id, true);

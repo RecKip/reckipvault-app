@@ -2,6 +2,134 @@
 // (Same list as supabase/migrations/20261124000002_seed_categories.sql.)
 const List<Map<String, dynamic>> seedCategories = [
   {
+    "id": "bank",
+    "key": "bank",
+    "name": "Bank accounts",
+    "icon": "account_balance",
+    "color": "#0F6E56",
+    "sort_order": 15,
+    "field_schema": [
+      {
+        "key": "bank_name",
+        "label": "Bank",
+        "type": "text"
+      },
+      {
+        "key": "account_type",
+        "label": "Account type",
+        "type": "select",
+        "options": [
+          "Current / checking",
+          "Savings",
+          "Joint",
+          "Business",
+          "Fixed deposit",
+          "Credit card",
+          "Loan",
+          "Other"
+        ]
+      },
+      {
+        "key": "account_holder",
+        "label": "Account holder",
+        "type": "text"
+      },
+      {
+        "key": "account_number",
+        "label": "Account number",
+        "type": "secret"
+      },
+      {
+        "key": "iban",
+        "label": "IBAN",
+        "type": "secret"
+      },
+      {
+        "key": "swift",
+        "label": "SWIFT / BIC",
+        "type": "text"
+      },
+      {
+        "key": "routing",
+        "label": "Routing / sort code",
+        "type": "text"
+      },
+      {
+        "key": "branch",
+        "label": "Branch",
+        "type": "text"
+      },
+      {
+        "key": "currency",
+        "label": "Currency",
+        "type": "text"
+      },
+      {
+        "key": "helpline",
+        "label": "Bank helpline",
+        "type": "phone"
+      }
+    ]
+  },
+  {
+    "id": "phone",
+    "key": "phone",
+    "name": "Phone numbers",
+    "icon": "phone",
+    "color": "#185FA5",
+    "sort_order": 16,
+    "field_schema": [
+      {
+        "key": "number",
+        "label": "Phone number",
+        "type": "phone"
+      },
+      {
+        "key": "line_type",
+        "label": "Type",
+        "type": "select",
+        "options": [
+          "Mobile",
+          "Home",
+          "Work",
+          "eSIM",
+          "Emergency",
+          "Other"
+        ]
+      },
+      {
+        "key": "carrier",
+        "label": "Carrier / network",
+        "type": "text"
+      },
+      {
+        "key": "plan",
+        "label": "Plan",
+        "type": "text"
+      },
+      {
+        "key": "account_number",
+        "label": "Account / customer number",
+        "type": "secret"
+      },
+      {
+        "key": "sim_pin",
+        "label": "SIM PIN",
+        "type": "secret"
+      },
+      {
+        "key": "puk",
+        "label": "PUK code",
+        "type": "secret"
+      },
+      {
+        "key": "registered_to",
+        "label": "Registered to",
+        "type": "text"
+      }
+    ]
+  },
+  {
     "id": "identity",
     "key": "identity",
     "name": "Identity",

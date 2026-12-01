@@ -1,12 +1,21 @@
+import 'dart:typed_data';
+
+import 'package:file_picker/file_picker.dart';
+import 'package:flutter/foundation.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
+import 'package:image_picker/image_picker.dart';
+import 'package:mime/mime.dart';
 
+import '../../core/theme.dart';
 import '../../data/providers.dart';
 import '../../models/models.dart';
 import '../../widgets/common.dart';
 import '../../widgets/date_field.dart';
+import '../../widgets/ui.dart';
+import '../files/file_viewer.dart';
 
 const _reminderChoices = [90, 60, 30, 14, 7, 1];
 
@@ -40,6 +49,9 @@ class _RecordFormScreenState extends ConsumerState<RecordFormScreen> {
   bool _sensitive = false;
   bool _loaded = false;
   bool _busy = false;
+
+  /// Files picked on this screen, saved together with the record.
+  final List<_Pending> _pending = [];
 
   bool get _isEdit => widget.recordId != null;
 
@@ -100,6 +112,43 @@ class _RecordFormScreenState extends ConsumerState<RecordFormScreen> {
     return out;
   }
 
+  Future<void> _uploadPending(VaultRecord r) async {
+    final atts = ref.read(attachmentsRepoProvider);
+    for (final f in _pending) {
+      await atts.upload(record: r, fileName: f.name, bytes: f.bytes);
+    }
+    _pending.clear();
+  }
+
+  void _addPending(String name, Uint8List bytes) {
+    if (bytes.length > 50 * 1024 * 1024) {
+      showError(context, '$name is over 50 MB and was skipped.');
+      return;
+    }
+    final header = bytes.length > 32 ? bytes.sublist(0, 32) : bytes;
+    setState(() => _pending.add(_Pending(name, bytes, lookupMimeType(name, headerBytes: header) ?? 'application/octet-stream')));
+  }
+
+  Future<void> _pickFiles() async {
+    final res = await FilePicker.platform.pickFiles(allowMultiple: true, withData: true);
+    for (final f in res?.files ?? const <PlatformFile>[]) {
+      if (f.bytes != null) _addPending(f.name, f.bytes!);
+    }
+  }
+
+  Future<void> _pickPhoto(ImageSource source) async {
+    final x = await ImagePicker().pickImage(source: source, imageQuality: 85, maxWidth: 2400);
+    if (x == null) return;
+    final name = x.name.contains('.') ? x.name : '${x.name}.jpg';
+    _addPending(name, await x.readAsBytes());
+  }
+
+  Future<void> _deleteExisting(Attachment a) async {
+    if (!await confirm(context, title: 'Delete this file?', message: a.fileName)) return;
+    await ref.read(attachmentsRepoProvider).delete(a);
+    ref.invalidate(attachmentsProvider(a.recordId));
+  }
+
   Future<void> _save(Category cat) async {
     if (!_form.currentState!.validate()) return;
     setState(() => _busy = true);
@@ -118,10 +167,12 @@ class _RecordFormScreenState extends ConsumerState<RecordFormScreen> {
     try {
       if (_isEdit) {
         await repo.update(widget.recordId!, values);
+        await _uploadPending(await repo.get(widget.recordId!));
         refreshAll(ref);
         if (mounted) context.pop();
       } else {
         final r = await repo.create(values);
+        await _uploadPending(r);
         refreshAll(ref);
         if (mounted) context.pushReplacement('/records/${r.id}');
       }
@@ -147,74 +198,139 @@ class _RecordFormScreenState extends ConsumerState<RecordFormScreen> {
       data: (list) {
         final cat = list.firstWhere((c) => c.id == _categoryId, orElse: () => list.last);
         _categoryId ??= cat.id;
+        final existing = _isEdit ? (ref.watch(attachmentsProvider(widget.recordId!)).valueOrNull ?? const <Attachment>[]) : const <Attachment>[];
+        final atts = ref.read(attachmentsRepoProvider);
+        final viewFiles = <ViewerFile>[
+          for (final a in existing)
+            ViewerFile(name: a.fileName, mime: a.mimeType ?? 'application/octet-stream', load: () => atts.bytes(a.storagePath)),
+          for (final p in _pending) ViewerFile(name: p.name, mime: p.mime, load: () async => p.bytes),
+        ];
+        final c = context.c;
+        Widget card(List<Widget> children) => Container(
+              padding: const EdgeInsets.all(16),
+              decoration: BoxDecoration(color: c.surface, borderRadius: BorderRadius.circular(radius), border: Border.all(color: c.line)),
+              child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
+                for (var i = 0; i < children.length; i++) ...[if (i > 0) const SizedBox(height: 14), children[i]],
+              ]),
+            );
+
         return Scaffold(
           appBar: AppBar(
-            title: Text(_isEdit ? 'Edit record' : 'New ${cat.name.toLowerCase()} record'),
-            actions: [TextButton(onPressed: _busy ? null : () => _save(cat), child: const Text('Save'))],
+            title: Text(_isEdit ? 'Edit record' : 'New record'),
+            actions: [
+              Padding(
+                padding: const EdgeInsets.only(right: 10),
+                child: FilledButton(
+                  style: FilledButton.styleFrom(minimumSize: const Size(0, 40), padding: const EdgeInsets.symmetric(horizontal: 16)),
+                  onPressed: _busy ? null : () => _save(cat),
+                  child: _busy
+                      ? const SizedBox(width: 18, height: 18, child: CircularProgressIndicator(strokeWidth: 2, color: Colors.white))
+                      : const Text('Save'),
+                ),
+              ),
+            ],
           ),
           body: Form(
             key: _form,
-            child: ListView(
-              padding: const EdgeInsets.all(16),
+            child: PageBody(
+              padding: const EdgeInsets.fromLTRB(18, 8, 18, 40),
               children: [
-                DropdownButtonFormField<String>(
-                  value: cat.id,
-                  decoration: const InputDecoration(labelText: 'Category'),
-                  items: [
-                    for (final c in list)
-                      DropdownMenuItem(
-                        value: c.id,
-                        child: Row(children: [CategoryIcon(category: c, size: 24), const SizedBox(width: 10), Text(c.name)]),
-                      ),
-                  ],
-                  onChanged: (v) => setState(() => _categoryId = v),
-                ),
-                const SizedBox(height: 12),
-                TextFormField(
-                  controller: _title,
-                  textCapitalization: TextCapitalization.sentences,
-                  decoration: InputDecoration(labelText: 'Title', hintText: _titleHint(cat.key)),
-                  validator: (v) => (v == null || v.trim().isEmpty) ? 'Give it a title' : null,
-                ),
-                for (final f in cat.fields) ...[
-                  const SizedBox(height: 12),
-                  _fieldInput(f),
-                ],
-                const SizedBox(height: 20),
-                Row(children: [
-                  Expanded(child: DateField(label: 'Issue date', value: _issue, onChanged: (d) => setState(() => _issue = d))),
-                  const SizedBox(width: 12),
-                  Expanded(child: DateField(label: 'Expiry date', value: _expiry, onChanged: (d) => setState(() => _expiry = d))),
-                ]),
-                if (_expiry != null) ...[
-                  const SizedBox(height: 12),
-                  Text('Remind me before expiry', style: Theme.of(context).textTheme.labelLarge),
-                  const SizedBox(height: 6),
-                  Wrap(spacing: 6, children: [
-                    for (final d in _reminderChoices)
-                      FilterChip(
-                        label: Text(d == 1 ? '1 day' : '$d days'),
-                        selected: _remind.contains(d),
-                        onSelected: (on) => setState(() => on ? _remind.add(d) : _remind.remove(d)),
-                      ),
-                  ]),
-                ],
-                const SizedBox(height: 12),
-                TextFormField(controller: _notes, maxLines: 4, decoration: const InputDecoration(labelText: 'Notes')),
-                const SizedBox(height: 8),
-                SwitchListTile(
-                  contentPadding: EdgeInsets.zero,
-                  title: const Text('Sensitive'),
-                  subtitle: const Text('Hide details until you tap to reveal'),
-                  value: _sensitive,
-                  onChanged: (v) => setState(() => _sensitive = v),
-                ),
-                if (!_isEdit)
-                  Padding(
-                    padding: const EdgeInsets.only(top: 8),
-                    child: Text('You can attach photos and files after saving.',
-                        style: TextStyle(color: Theme.of(context).colorScheme.onSurfaceVariant)),
+                // Category picker as tiles
+                SizedBox(
+                  height: 92,
+                  child: ListView(
+                    scrollDirection: Axis.horizontal,
+                    children: [
+                      for (final k in list)
+                        Padding(
+                          padding: const EdgeInsets.only(right: 8),
+                          child: _CategoryChoice(
+                            category: k,
+                            selected: k.id == cat.id,
+                            onTap: () => setState(() => _categoryId = k.id),
+                          ),
+                        ),
+                    ],
                   ),
+                ),
+                const SectionLabel('Details'),
+                card([
+                  TextFormField(
+                    controller: _title,
+                    textCapitalization: TextCapitalization.sentences,
+                    decoration: InputDecoration(labelText: 'Title', hintText: _titleHint(cat.key)),
+                    validator: (v) => (v == null || v.trim().isEmpty) ? 'Give it a title' : null,
+                  ),
+                  for (final f in cat.fields) _fieldInput(f),
+                ]),
+                SectionLabel('Files', trailing: viewFiles.isEmpty ? null : Text('${viewFiles.length}', style: TextStyle(color: c.muted, fontWeight: FontWeight.w600))),
+                card([
+                  if (viewFiles.isNotEmpty)
+                    Wrap(spacing: 12, runSpacing: 12, children: [
+                      for (var i = 0; i < viewFiles.length; i++)
+                        FileThumb(
+                          file: viewFiles[i],
+                          size: 92,
+                          pending: i >= existing.length,
+                          onTap: () => openViewer(context, viewFiles, i),
+                          onRemove: i < existing.length
+                              ? () => _deleteExisting(existing[i])
+                              : () => setState(() => _pending.removeAt(i - existing.length)),
+                        ),
+                    ]),
+                  Wrap(spacing: 8, runSpacing: 8, children: [
+                    OutlinedButton.icon(onPressed: _pickFiles, icon: const Icon(Icons.attach_file_rounded), label: const Text('Add files')),
+                    if (!kIsWeb) ...[
+                      OutlinedButton.icon(
+                        onPressed: () => _pickPhoto(ImageSource.camera),
+                        icon: const Icon(Icons.photo_camera_rounded),
+                        label: const Text('Take photo'),
+                      ),
+                      OutlinedButton.icon(
+                        onPressed: () => _pickPhoto(ImageSource.gallery),
+                        icon: const Icon(Icons.photo_library_rounded),
+                        label: const Text('Gallery'),
+                      ),
+                    ],
+                  ]),
+                  if (viewFiles.isEmpty)
+                    Text('Photos, PDFs, Word and Excel files. Scan both sides of a card.', style: TextStyle(color: c.muted, fontSize: 13)),
+                ]),
+                const SectionLabel('Dates and reminders'),
+                card([
+                  Row(children: [
+                    Expanded(child: DateField(label: 'Issue date', value: _issue, onChanged: (d) => setState(() => _issue = d))),
+                    const SizedBox(width: 12),
+                    Expanded(child: DateField(label: 'Expiry date', value: _expiry, onChanged: (d) => setState(() => _expiry = d))),
+                  ]),
+                  if (_expiry != null)
+                    Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+                      Text('Remind me before it expires', style: TextStyle(color: c.muted, fontSize: 13)),
+                      const SizedBox(height: 8),
+                      Wrap(spacing: 6, runSpacing: 6, children: [
+                        for (final d in _reminderChoices)
+                          FilterChip(
+                            label: Text(d == 1 ? '1 day' : '$d days'),
+                            selected: _remind.contains(d),
+                            labelStyle: TextStyle(color: _remind.contains(d) ? c.onAccent : c.ink, fontWeight: _remind.contains(d) ? FontWeight.w600 : null),
+                            onSelected: (on) => setState(() => on ? _remind.add(d) : _remind.remove(d)),
+                          ),
+                      ]),
+                    ]),
+                ]),
+                const SectionLabel('Notes and privacy'),
+                card([
+                  TextFormField(controller: _notes, minLines: 3, maxLines: 8, decoration: const InputDecoration(labelText: 'Notes')),
+                  Row(children: [
+                    Expanded(
+                      child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+                        const Text('Sensitive', style: TextStyle(fontWeight: FontWeight.w600)),
+                        Text('Hide details until you tap to reveal', style: TextStyle(color: c.muted, fontSize: 13)),
+                      ]),
+                    ),
+                    Switch(value: _sensitive, onChanged: (v) => setState(() => _sensitive = v)),
+                  ]),
+                ]),
               ],
             ),
           ),
@@ -277,6 +393,8 @@ class _RecordFormScreenState extends ConsumerState<RecordFormScreen> {
         'insurance' => 'Health insurance',
         'travel' => 'Work visa',
         'education' => 'BS Computer Science degree',
+        'bank' => 'Main current account',
+        'phone' => 'Personal mobile',
         _ => 'Give it a short name',
       };
 }
@@ -308,4 +426,48 @@ class _SecretFieldState extends State<_SecretField> {
           ),
         ),
       );
+}
+
+class _Pending {
+  _Pending(this.name, this.bytes, this.mime);
+  final String name;
+  final Uint8List bytes;
+  final String mime;
+}
+
+class _CategoryChoice extends StatelessWidget {
+  const _CategoryChoice({required this.category, required this.selected, required this.onTap});
+  final Category category;
+  final bool selected;
+  final VoidCallback onTap;
+
+  @override
+  Widget build(BuildContext context) {
+    final c = context.c;
+    return Material(
+      color: selected ? c.accentSoft : c.surface,
+      shape: RoundedRectangleBorder(
+        borderRadius: BorderRadius.circular(14),
+        side: BorderSide(color: selected ? c.accent : c.line, width: selected ? 1.5 : 1),
+      ),
+      clipBehavior: Clip.antiAlias,
+      child: InkWell(
+        onTap: onTap,
+        child: SizedBox(
+          width: 92,
+          child: Column(mainAxisAlignment: MainAxisAlignment.center, children: [
+            IconTile(icon: categoryIcon(category.icon), color: hexColor(category.color), size: 36),
+            const SizedBox(height: 6),
+            Padding(
+              padding: const EdgeInsets.symmetric(horizontal: 4),
+              child: Text(category.name,
+                  maxLines: 1,
+                  overflow: TextOverflow.ellipsis,
+                  style: TextStyle(fontSize: 12, fontWeight: selected ? FontWeight.w600 : FontWeight.w500, color: c.ink)),
+            ),
+          ]),
+        ),
+      ),
+    );
+  }
 }
