@@ -351,6 +351,9 @@ IconData categoryIcon(String name) => switch (name) {
       'loyalty' => Icons.loyalty_rounded,
       'account_balance_wallet' => Icons.account_balance_wallet_rounded,
       'pets' => Icons.pets_rounded,
+      'alternate_email' => Icons.alternate_email_rounded,
+      'key' => Icons.key_rounded,
+      'wifi' => Icons.wifi_rounded,
       _ => Icons.folder_rounded,
     };
 

@@ -13,6 +13,7 @@ dependencies:
   path_provider: ^2.1.5
   web: ^1.1.0
   crypto: ^3.0.6
+  cryptography: ^2.9.0
   pdfrx: ^3.2.0
   archive: '>=3.6.1 <5.0.0'
   xml: '>=6.5.0 <8.0.0'

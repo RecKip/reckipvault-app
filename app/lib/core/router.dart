@@ -15,6 +15,7 @@ import '../features/shell/app_shell.dart';
 import '../features/profiles/profile_form_screen.dart';
 import '../features/profiles/profile_screen.dart';
 import '../features/profiles/profiles_screen.dart';
+import '../features/profiles/share_screen.dart';
 import '../features/records/record_form_screen.dart';
 import '../features/records/record_screen.dart';
 
@@ -55,6 +56,10 @@ final routerProvider = Provider<GoRouter>((ref) {
       GoRoute(
         path: '/profiles/:id',
         builder: (_, s) => ProfileScreen(profileId: s.pathParameters['id']!),
+      ),
+      GoRoute(
+        path: '/profiles/:id/share',
+        builder: (_, s) => ShareProfileScreen(profileId: s.pathParameters['id']!),
       ),
       GoRoute(
         path: '/profiles/:id/edit',

@@ -2,6 +2,156 @@
 // (Same list as supabase/migrations/20261124000002_seed_categories.sql.)
 const List<Map<String, dynamic>> seedCategories = [
   {
+    "id": "email",
+    "key": "email",
+    "name": "Email accounts",
+    "icon": "alternate_email",
+    "color": "#185FA5",
+    "sort_order": 20,
+    "field_schema": [
+      {
+        "key": "email",
+        "label": "Email address",
+        "type": "text"
+      },
+      {
+        "key": "provider",
+        "label": "Provider",
+        "type": "select",
+        "options": [
+          "Gmail",
+          "Outlook / Microsoft",
+          "iCloud",
+          "Yahoo",
+          "Proton",
+          "Work / company",
+          "Other"
+        ]
+      },
+      {
+        "key": "password",
+        "label": "Password",
+        "type": "secret"
+      },
+      {
+        "key": "recovery_email",
+        "label": "Recovery email",
+        "type": "text"
+      },
+      {
+        "key": "recovery_phone",
+        "label": "Recovery phone",
+        "type": "phone"
+      },
+      {
+        "key": "two_factor",
+        "label": "Two-step verification",
+        "type": "select",
+        "options": [
+          "Authenticator app",
+          "SMS",
+          "Security key",
+          "Email",
+          "Off"
+        ]
+      },
+      {
+        "key": "backup_codes",
+        "label": "Backup codes",
+        "type": "secret"
+      }
+    ]
+  },
+  {
+    "id": "login",
+    "key": "login",
+    "name": "Logins and passwords",
+    "icon": "key",
+    "color": "#534AB7",
+    "sort_order": 21,
+    "field_schema": [
+      {
+        "key": "website",
+        "label": "Website or app",
+        "type": "text"
+      },
+      {
+        "key": "username",
+        "label": "Username or email",
+        "type": "text"
+      },
+      {
+        "key": "password",
+        "label": "Password",
+        "type": "secret"
+      },
+      {
+        "key": "pin",
+        "label": "PIN",
+        "type": "secret"
+      },
+      {
+        "key": "security_qa",
+        "label": "Security questions and answers",
+        "type": "secret"
+      },
+      {
+        "key": "two_factor",
+        "label": "Two-step verification",
+        "type": "select",
+        "options": [
+          "Authenticator app",
+          "SMS",
+          "Security key",
+          "Email",
+          "Off"
+        ]
+      }
+    ]
+  },
+  {
+    "id": "wifi",
+    "key": "wifi",
+    "name": "Wi-Fi networks",
+    "icon": "wifi",
+    "color": "#0F6E56",
+    "sort_order": 22,
+    "field_schema": [
+      {
+        "key": "network",
+        "label": "Network name (SSID)",
+        "type": "text"
+      },
+      {
+        "key": "password",
+        "label": "Password",
+        "type": "secret"
+      },
+      {
+        "key": "security",
+        "label": "Security",
+        "type": "select",
+        "options": [
+          "WPA2",
+          "WPA3",
+          "WPA/WPA2",
+          "WEP",
+          "Open"
+        ]
+      },
+      {
+        "key": "router",
+        "label": "Router admin address",
+        "type": "text"
+      },
+      {
+        "key": "router_password",
+        "label": "Router admin password",
+        "type": "secret"
+      }
+    ]
+  },
+  {
     "id": "card",
     "key": "card",
     "name": "Bank cards",

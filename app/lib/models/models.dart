@@ -26,6 +26,11 @@ class Profile {
   final String? groupType;
   final List<String> memberIds;
 
+  /// Set when this profile came from someone else's share file.
+  final String? sharedBy;
+  final DateTime? sharedAt;
+  bool get isShared => sharedBy != null;
+
   const Profile({
     required this.id,
     required this.ownerId,
@@ -40,6 +45,8 @@ class Profile {
     this.kind = 'person',
     this.groupType,
     this.memberIds = const [],
+    this.sharedBy,
+    this.sharedAt,
   });
 
   bool get isGroup => kind == 'group';
@@ -69,6 +76,8 @@ class Profile {
         kind: (m['kind'] as String?) ?? 'person',
         groupType: m['group_type'] as String?,
         memberIds: ((m['member_ids'] as List?) ?? const []).cast<String>(),
+        sharedBy: m['shared_by'] as String?,
+        sharedAt: m['shared_at'] == null ? null : DateTime.tryParse(m['shared_at'] as String)?.toLocal(),
       );
 
   /// Editable columns only (id/owner are set by the repository).

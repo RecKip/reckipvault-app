@@ -9,6 +9,7 @@ import '../../widgets/common.dart';
 import '../../widgets/ui.dart';
 import '../cards/cards_strip.dart';
 import '../notes/notes_screen.dart';
+import 'share_screen.dart';
 
 class ProfileScreen extends ConsumerStatefulWidget {
   const ProfileScreen({super.key, required this.profileId});
@@ -76,6 +77,12 @@ class _ProfileScreenState extends ConsumerState<ProfileScreen> {
     return Scaffold(
       appBar: AppBar(
         actions: [
+          if (profile.hasValue && !profile.value!.isShared)
+            IconButton(
+              tooltip: 'Share profile',
+              icon: const Icon(Icons.ios_share_rounded),
+              onPressed: () => openShare(context, widget.profileId),
+            ),
           IconButton(
             tooltip: 'Edit',
             icon: const Icon(Icons.edit_outlined),
@@ -102,6 +109,7 @@ class _ProfileScreenState extends ConsumerState<ProfileScreen> {
           child: PageBody(
             padding: const EdgeInsets.fromLTRB(18, 0, 18, 110),
             children: [
+              if (p.isShared) ...[const SizedBox(height: 4), SharedBanner(profile: p), const SizedBox(height: 14)],
               _Header(profile: p),
               const SectionLabel('Records'),
               AsyncView<List<VaultRecord>>(

@@ -9,12 +9,13 @@ import '../../models/models.dart';
 import '../../widgets/common.dart';
 import '../../widgets/ui.dart';
 import '../home/key_documents_card.dart';
+import 'share_screen.dart';
 
 /// Everyone else you keep records for, and groups for shared things.
 class ProfilesScreen extends ConsumerWidget {
   const ProfilesScreen({super.key});
 
-  Future<void> _add(BuildContext context) async {
+  Future<void> _add(BuildContext context, WidgetRef ref) async {
     final kind = await showModalBottomSheet<String>(
       context: context,
       builder: (c) => SafeArea(
@@ -37,12 +38,25 @@ class ProfilesScreen extends ConsumerWidget {
                 chevron: true,
                 onTap: () => Navigator.pop(c, 'group'),
               ),
+              AppRow(
+                leading: const IconTile(icon: Icons.move_to_inbox_rounded, size: 38),
+                title: 'Import a shared profile',
+                subtitle: 'Open a .reckip file someone sent you',
+                chevron: true,
+                onTap: () => Navigator.pop(c, 'import'),
+              ),
             ]),
           ]),
         ),
       ),
     );
-    if (kind != null && context.mounted) context.push(kind == 'group' ? '/profiles/new?kind=group' : '/profiles/new');
+    if (kind == null || !context.mounted) return;
+    if (kind == 'import') {
+      final id = await importSharedProfile(context, ref);
+      if (id != null && context.mounted) context.push('/profiles/$id');
+      return;
+    }
+    context.push(kind == 'group' ? '/profiles/new?kind=group' : '/profiles/new');
   }
 
   @override
@@ -64,7 +78,7 @@ class ProfilesScreen extends ConsumerWidget {
         leading: PersonAvatar(profile: p, radius: 22),
         title: p.id == meId ? '${p.fullName} (you)' : p.fullName,
         subtitle: [
-          p.label,
+          if (p.isShared) 'Shared by ${p.sharedBy}' else p.label,
           '${mine.length} ${mine.length == 1 ? 'record' : 'records'}',
           if (p.isGroup && memberCount > 0) '$memberCount ${memberCount == 1 ? 'member' : 'members'}',
         ].join('  ·  '),
@@ -96,7 +110,7 @@ class ProfilesScreen extends ConsumerWidget {
 
     return Scaffold(
       floatingActionButton: FloatingActionButton.extended(
-        onPressed: () => _add(context),
+        onPressed: () => _add(context, ref),
         icon: const Icon(Icons.add_rounded),
         label: const Text('Add'),
       ),

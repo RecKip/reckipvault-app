@@ -5,6 +5,7 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:hive_ce/hive.dart';
 import 'package:reckip/data/backup.dart';
 import 'package:reckip/data/local_db.dart';
+import 'package:reckip/data/profile_share.dart';
 import 'package:reckip/data/repositories.dart';
 import 'package:reckip/models/models.dart';
 
@@ -75,5 +76,42 @@ void main() {
 
   test('a file that is not a backup is rejected', () {
     expect(() => Backup.read(Uint8List.fromList('hello'.codeUnits)), throwsFormatException);
+  });
+
+  test('sharing a profile: sensitive details left out unless chosen, password, re-import replaces', () async {
+    final p = await ProfilesRepository().create(Profile.editable(fullName: 'Sam Morgan', bloodGroup: 'O+'));
+    final r = await RecordsRepository().create(VaultRecord.editable(
+      profileId: p.id,
+      categoryId: 'identity',
+      title: 'Passport',
+      fields: {'document_type': 'Passport', 'number': 'X1234567'},
+    ));
+    await AttachmentsRepository().upload(record: r, fileName: 'scan.pdf', bytes: Uint8List.fromList([1, 2]));
+
+    // Without sensitive details: the passport number is removed.
+    final plain = await ProfileShare.export(p.id, ShareOptions(recordIds: {r.id}), sharedBy: 'Sam');
+    final doc = await ProfileShare.read(plain);
+    expect(((doc['records'] as List).single as Map)['fields'], {'document_type': 'Passport'});
+    expect(ProfileShare.summarize(doc).files, 1);
+
+    // With sensitive details and a password: needs the password, wrong one fails.
+    final locked = await ProfileShare.export(p.id, ShareOptions(recordIds: {r.id}, sensitive: true, password: 'secret-pw'), sharedBy: 'Sam');
+    expect(ProfileShare.isLocked(locked), isTrue);
+    expect(() => ProfileShare.read(locked), throwsA(isA<NeedsPassword>()));
+    expect(() => ProfileShare.read(locked, password: 'nope'), throwsA(isA<WrongPassword>()));
+    final opened = await ProfileShare.read(locked, password: 'secret-pw');
+    expect((((opened['records'] as List).single as Map)['fields'] as Map)['number'], 'X1234567');
+
+    // Import twice: still one shared copy, with the file.
+    final id1 = await ProfileShare.import(opened);
+    final id2 = await ProfileShare.import(opened);
+    expect(id1, id2);
+    final shared = await ProfilesRepository().get(id1);
+    expect(shared.isShared, isTrue);
+    expect(shared.sharedBy, 'Sam');
+    final recs = await RecordsRepository().forProfile(id1);
+    expect(recs.length, 1);
+    final att = (await AttachmentsRepository().forRecord(recs.single.id)).single;
+    expect(await AttachmentsRepository().bytes(att.storagePath), [1, 2]);
   });
 }

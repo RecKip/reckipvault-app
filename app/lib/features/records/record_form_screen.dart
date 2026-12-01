@@ -413,6 +413,9 @@ class _RecordFormScreenState extends ConsumerState<RecordFormScreen> {
         'membership' => 'Gym membership',
         'tax' => 'Tax return 2026',
         'pet' => 'Rabies vaccination',
+        'email' => 'Personal Gmail',
+        'login' => 'Online banking',
+        'wifi' => 'Home Wi-Fi',
         _ => 'Give it a short name',
       };
 }
