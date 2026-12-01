@@ -12,6 +12,8 @@ One Flutter codebase that runs as a website and as Android and iPhone apps. Same
 - **Profiles tab**: family members and **groups** (Home, Family, Business, Vehicle, Property) with members, for shared records like utility bills, deeds and home insurance. Profile pictures for everyone.
 - **Share a profile** as a `.reckip` file: choose records and whether to include profile details, sensitive details (numbers, passwords), files, notes and photo; optional password encrypts it (PBKDF2 + AES-256-GCM). The other person imports it as a "Shared by …" profile; a newer file replaces the old copy. No server involved.
 - **Records** in 24 categories (Identity, Email accounts, Logins and passwords, Wi-Fi networks, Bank accounts, Bank cards, Phone numbers, Utility bills, Subscriptions, Medical, Driving, Vehicle, Family, Insurance, Travel, Education, Employment, Property, Warranties, Legal, Memberships and loyalty, Tax, Pets, Other); each category's date means the right thing (card expiry, next due date, next renewal, filing deadline), each with its own fields, so a passport asks for its number and a lab report for the doctor. Issue and expiry dates. Sensitive numbers are masked until you tap to reveal.
+- **Manage record types** (Settings → Record types, or **Manage** on the record form): create, rename, delete and drag to reorder types; set the icon, colour, what the date means, and the fields (text, long text, number, date, choice list, hidden, phone), which can be reordered too. Deleting a type moves its records to "Other"; deleted built-in types can be restored. Custom types are included in backups and share files.
+- **Scan documents** (Android and iPhone): the phone's own scanner (Google ML Kit / Apple VisionKit) finds the page edges, crops and straightens, takes several pages, and saves them as one PDF on the record.
 - **Attachments**: add files, camera photos or gallery images right on the new-record form. Built-in viewer for photos (zoom), PDF, Word (.docx), Excel (.xlsx), CSV and text, swipe between files, and **Share** and **Download** on every file. Older .doc/.xls open in another app.
 - **Key documents** card on Home: each person's national ID card, passport and licence in green, amber or red.
 - **Reminders tab**: every expiry and custom reminder, grouped Overdue / Next 30 days / Next 3 months / Later, plus Completed with undo.
@@ -53,15 +55,11 @@ flutter test --exclude-tags screenshots   # models, reminders, vCard, storage, b
 - `app/lib/data/local_db.dart` – Hive boxes (rows as JSON, file bytes in a lazy box)
 - `app/lib/data/repositories.dart` – people, records, attachments, notes, cards
 - `app/lib/data/backup.dart` – backup file export / restore
-- `app/lib/data/seed_categories.dart` – built-in categories and their fields
+- `app/lib/data/seed_categories.dart` – built-in record types, copied to the device on first run
+- `app/lib/core/scan.dart` – document scanner (to PDF)
 - `app/lib/core/notifications.dart` – on-device reminder scheduling
 - `app/lib/core/file_actions*.dart` – download (web) or share sheet (phones)
 - `app/lib/features/` – home, reminders, notes, profiles, records, cards, backup, lock
 - `site/` – landing page and privacy page
 - `supabase/` – server backend for later (not used by the app now)
 
-### Record types
-Settings → Record types (or **Manage** next to "Type of record" on the record form). Drag to reorder, tap to edit the name, icon, colour, what the date means, and the fields (text, long text, number, date, choice list, hidden, phone). Fields can be reordered too. Deleting a type moves its records to "Other", so no data is lost. Deleted built-in types can be restored from the menu. Custom types are included in backups and share files.
-
-### Scan documents
-On Android and iPhone, **Scan document** on a record opens the phone's own scanner (Google ML Kit / Apple VisionKit). It finds the page edges, crops and straightens the page, takes several pages, and saves them as one PDF on the record.
