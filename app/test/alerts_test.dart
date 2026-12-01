@@ -1,0 +1,67 @@
+import 'package:flutter_test/flutter_test.dart';
+import 'package:reckip/core/notifications.dart';
+import 'package:reckip/models/models.dart';
+
+VaultRecord _rec(String title, DateTime? expiry, List<int> days) => VaultRecord(
+      id: title,
+      profileId: 'p',
+      categoryId: 'c',
+      title: title,
+      fields: const {},
+      tags: const [],
+      remindDays: days,
+      isSensitive: false,
+      updatedAt: DateTime(2026),
+      expiryDate: expiry,
+      profileName: 'Fahad',
+    );
+
+Note _note(String title, DateTime? at, {bool done = false}) => Note(
+      id: title,
+      ownerId: 'u',
+      title: title,
+      body: '',
+      isPinned: false,
+      isDone: done,
+      updatedAt: DateTime(2026),
+      remindAt: at,
+    );
+
+void main() {
+  final now = DateTime(2026, 12, 1, 12);
+
+  test('expiry alerts fire N days before at 9:00 plus on the day, past ones skipped', () {
+    final alerts = upcomingAlerts(
+      records: [_rec('Passport', DateTime(2026, 12, 31), [30, 7, 1])],
+      notes: const [],
+      now: now,
+    );
+    // 30 days before = Dec 1 09:00 (already past at 12:00) → skipped
+    expect(alerts.map((a) => a.at).toList(), [
+      DateTime(2026, 12, 24, 9),
+      DateTime(2026, 12, 30, 9),
+      DateTime(2026, 12, 31, 9),
+    ]);
+    expect(alerts.first.title, 'Passport (Fahad) expires in 7 days');
+    expect(alerts[1].title, 'Passport (Fahad) expires tomorrow');
+    expect(alerts.first.route, '/records/Passport');
+  });
+
+  test('note reminders: future and not done only, sorted with expiries', () {
+    final alerts = upcomingAlerts(
+      records: [_rec('CNIC', DateTime(2026, 12, 10), [7])],
+      notes: [
+        _note('Token tax', DateTime(2026, 12, 2, 10)),
+        _note('Old', DateTime(2026, 11, 30, 10)),
+        _note('Handled', DateTime(2026, 12, 5, 10), done: true),
+      ],
+      now: now,
+    );
+    expect(alerts.map((a) => a.title).toList(), [
+      'Token tax',
+      'CNIC (Fahad) expires in 7 days',
+      'CNIC (Fahad) expires today',
+    ]);
+    expect(alerts.first.route, '/notes/Token tax');
+  });
+}

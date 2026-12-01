@@ -1,0 +1,61 @@
+name: Build iOS app
+
+on:
+  push:
+    branches: [main]
+  workflow_dispatch:
+
+jobs:
+  ios:
+    runs-on: macos-15
+    permissions:
+      contents: write
+    defaults:
+      run:
+        working-directory: app
+    env:
+      SUPABASE_URL: ${{ secrets.SUPABASE_URL }}
+      SUPABASE_ANON_KEY: ${{ secrets.SUPABASE_ANON_KEY }}
+    steps:
+      - uses: actions/checkout@v5
+
+      - name: Use the newest Xcode on the runner
+        run: |
+          XC=$(ls -d /Applications/Xcode_*.app | sort -V | tail -1)
+          echo "Using $XC"
+          sudo xcode-select -s "$XC"
+          xcodebuild -version
+
+      - uses: subosito/flutter-action@v2
+        with:
+          channel: stable
+          cache: true
+
+      - name: Prepare project
+        run: ./tool/ci_prepare.sh
+
+      - name: Build iPhone app (unsigned)
+        run: |
+          flutter build ios --release --no-codesign --dart-define-from-file=env.json \
+            --build-number=${{ github.run_number }}
+          mkdir -p Payload
+          cp -R build/ios/iphoneos/Runner.app Payload/
+          zip -qry RecKip-unsigned.ipa Payload
+          ls -la RecKip-unsigned.ipa
+
+      - name: Upload iPhone build
+        uses: actions/upload-artifact@v4
+        with:
+          name: reckip-ios-unsigned
+          path: app/RecKip-unsigned.ipa
+
+      - name: Publish as a release (for sideloading)
+        if: github.ref == 'refs/heads/main'
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          TAG="ios-build-${{ github.run_number }}"
+          gh release create "$TAG" RecKip-unsigned.ipa \
+            --title "RecKip iPhone build ${{ github.run_number }} (unsigned)" \
+            --notes "Unsigned iPhone app. Install with Sideloadly or AltStore using your Apple ID, or wait for the TestFlight version." \
+            --latest=false

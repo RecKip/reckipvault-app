@@ -1,0 +1,147 @@
+#!/usr/bin/env python3
+"""Apply RecKip's native settings to the Android / iOS / web folders.
+
+Run from app/ after `flutter create --platforms=android,ios,web --org com.integrow --project-name reckip .`
+Safe to run repeatedly: every change checks whether it's already there.
+"""
+import glob
+import pathlib
+import re
+import sys
+
+ROOT = pathlib.Path(__file__).resolve().parent.parent
+changed = []
+
+
+def edit(path, fn):
+    p = ROOT / path
+    if not p.exists():
+        sys.exit(f"prepare_platforms: {path} not found (did flutter create run?)")
+    old = p.read_text()
+    new = fn(old)
+    if new != old:
+        p.write_text(new)
+        changed.append(path)
+
+
+def once(text, marker, transform):
+    return text if marker in text else transform(text)
+
+
+# ---------------------------------------------------------------- Android
+def manifest(t):
+    t = t.replace('android:label="reckip"', 'android:label="RecKip"')
+    perms = """    <uses-permission android:name="android.permission.INTERNET"/>
+    <uses-permission android:name="android.permission.USE_BIOMETRIC"/>
+    <uses-permission android:name="android.permission.CAMERA"/>
+    <uses-permission android:name="android.permission.POST_NOTIFICATIONS"/>
+    <uses-permission android:name="android.permission.RECEIVE_BOOT_COMPLETED"/>
+"""
+    t = once(t, "USE_BIOMETRIC", lambda s: s.replace("    <application", perms + "    <application", 1))
+    receivers = """        <receiver android:exported="false" android:name="com.dexterous.flutterlocalnotifications.ScheduledNotificationReceiver" />
+        <receiver android:exported="false" android:name="com.dexterous.flutterlocalnotifications.ScheduledNotificationBootReceiver">
+            <intent-filter>
+                <action android:name="android.intent.action.BOOT_COMPLETED"/>
+                <action android:name="android.intent.action.MY_PACKAGE_REPLACED"/>
+                <action android:name="android.intent.action.QUICKBOOT_POWERON"/>
+                <action android:name="com.htc.intent.action.QUICKBOOT_POWERON"/>
+            </intent-filter>
+        </receiver>
+"""
+    t = once(t, "ScheduledNotificationReceiver", lambda s: s.replace("    </application>", receivers + "    </application>", 1))
+    views = """        <intent>
+            <action android:name="android.intent.action.VIEW"/>
+            <data android:scheme="https"/>
+        </intent>
+"""
+    if "<queries>" in t:
+        t = once(t, 'android:scheme="https"', lambda s: s.replace("<queries>\n", "<queries>\n" + views, 1))
+    else:
+        t = once(t, 'android:scheme="https"', lambda s: s.replace("</manifest>", "    <queries>\n" + views + "    </queries>\n</manifest>", 1))
+    return t
+
+
+edit("android/app/src/main/AndroidManifest.xml", manifest)
+
+for kt in glob.glob(str(ROOT / "android/app/src/main/kotlin/**/MainActivity.kt"), recursive=True):
+    rel = str(pathlib.Path(kt).relative_to(ROOT))
+    edit(rel, lambda t: t.replace("io.flutter.embedding.android.FlutterActivity", "io.flutter.embedding.android.FlutterFragmentActivity")
+         .replace(": FlutterActivity()", ": FlutterFragmentActivity()"))
+
+gradle = ROOT / "android/app/build.gradle.kts"
+if not gradle.exists():
+    sys.exit("prepare_platforms: expected android/app/build.gradle.kts (Kotlin DSL) from a current Flutter")
+
+
+def app_gradle(t):
+    t = once(t, "isCoreLibraryDesugaringEnabled",
+             lambda s: re.sub(r"compileOptions\s*\{", "compileOptions {\n        isCoreLibraryDesugaringEnabled = true", s, count=1))
+    t = re.sub(r"minSdk\s*=\s*flutter\.minSdkVersion", "minSdk = maxOf(flutter.minSdkVersion, 23)", t)
+    signing = """    signingConfigs {
+        // Test key committed to the repo so every build installs over the last one.
+        // Use your own private upload key for the Play Store.
+        create("test") {
+            storeFile = file("../../tool/reckip-test.jks")
+            storePassword = "reckip-test"
+            keyAlias = "reckip"
+            keyPassword = "reckip-test"
+            storeType = "pkcs12"
+        }
+    }
+
+"""
+    t = once(t, 'create("test")', lambda s: re.sub(r"(\n\s*buildTypes\s*\{)", "\n" + signing.rstrip("\n") + r"\1", s, count=1))
+    t = t.replace('signingConfig = signingConfigs.getByName("debug")', 'signingConfig = signingConfigs.getByName("test")')
+    t = once(t, "desugar_jdk_libs",
+             lambda s: s.rstrip() + '\n\ndependencies {\n    coreLibraryDesugaring("com.android.tools:desugar_jdk_libs:2.1.4")\n}\n')
+    return t
+
+
+edit("android/app/build.gradle.kts", app_gradle)
+
+# ---------------------------------------------------------------- iOS
+def plist(t):
+    t = re.sub(r"(<key>CFBundleDisplayName</key>\s*<string>)[^<]*(</string>)", r"\1RecKip\2", t)
+    keys = """	<key>NSFaceIDUsageDescription</key>
+	<string>Unlock RecKip with Face ID.</string>
+	<key>NSCameraUsageDescription</key>
+	<string>Take photos of your documents.</string>
+	<key>NSPhotoLibraryUsageDescription</key>
+	<string>Attach photos to your records.</string>
+	<key>ITSAppUsesNonExemptEncryption</key>
+	<false/>
+"""
+    return once(t, "NSFaceIDUsageDescription", lambda s: re.sub(r"</dict>\s*</plist>\s*$", keys + "</dict>\n</plist>\n", s))
+
+
+edit("ios/Runner/Info.plist", plist)
+
+
+def app_delegate(t):
+    t = once(t, "import UserNotifications", lambda s: s.replace("import Flutter", "import Flutter\nimport UserNotifications", 1))
+    hook = """    UNUserNotificationCenter.current().delegate = self as UNUserNotificationCenterDelegate
+"""
+    t = once(t, "UNUserNotificationCenter.current().delegate",
+             lambda s: re.sub(r"(\n)([ \t]*return super\.application\(application, didFinishLaunchingWithOptions)", r"\1" + hook + r"\2", s, count=1))
+    if "UNUserNotificationCenter.current().delegate" not in t:
+        print("prepare_platforms: WARNING could not hook notifications into AppDelegate.swift")
+    return t
+
+
+edit("ios/Runner/AppDelegate.swift", app_delegate)
+
+# ---------------------------------------------------------------- Web
+edit("web/index.html", lambda t: re.sub(r"<title>[^<]*</title>", "<title>RecKip</title>", t)
+     .replace('content="A new Flutter project."', 'content="RecKip — every record, for everyone you care about."')
+     .replace('content="reckip"', 'content="RecKip"'))
+edit("web/manifest.json", lambda t: t.replace('"name": "reckip"', '"name": "RecKip"')
+     .replace('"short_name": "reckip"', '"short_name": "RecKip"')
+     .replace('"description": "A new Flutter project."', '"description": "Every record, for everyone you care about."'))
+
+# flutter create adds a counter-app test that doesn't apply to RecKip.
+sample = ROOT / "test/widget_test.dart"
+if sample.exists() and "MyApp" in sample.read_text():
+    sample.unlink()
+    changed.append("test/widget_test.dart (removed)")
+
+print("prepare_platforms: updated", ", ".join(changed) if changed else "nothing (already applied)")

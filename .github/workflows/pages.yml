@@ -1,0 +1,52 @@
+name: Deploy website and web app to GitHub Pages
+
+on:
+  push:
+    branches: [main]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+  pages: write
+  id-token: write
+
+concurrency:
+  group: pages
+  cancel-in-progress: true
+
+jobs:
+  deploy:
+    runs-on: ubuntu-latest
+    environment:
+      name: github-pages
+      url: ${{ steps.deployment.outputs.page_url }}
+    env:
+      SUPABASE_URL: ${{ secrets.SUPABASE_URL }}
+      SUPABASE_ANON_KEY: ${{ secrets.SUPABASE_ANON_KEY }}
+    steps:
+      - uses: actions/checkout@v5
+
+      - uses: subosito/flutter-action@v2
+        with:
+          channel: stable
+          cache: true
+
+      - name: Build web app
+        working-directory: app
+        run: |
+          ./tool/ci_prepare.sh
+          flutter build web --release --base-href "/${{ github.event.repository.name }}/app/" \
+            --dart-define-from-file=env.json
+
+      - name: Website at the root, web app under /app
+        run: |
+          mkdir -p public_site
+          cp -R site/. public_site/
+          cp -R app/build/web public_site/app
+
+      - uses: actions/configure-pages@v5
+      - uses: actions/upload-pages-artifact@v3
+        with:
+          path: public_site
+      - id: deployment
+        uses: actions/deploy-pages@v4
