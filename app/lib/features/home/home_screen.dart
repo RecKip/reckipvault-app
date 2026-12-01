@@ -1,16 +1,19 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
+import 'package:intl/intl.dart';
 
 import '../../core/settings.dart';
 import '../../core/theme.dart';
 import '../../data/providers.dart';
+import '../../data/repositories.dart';
 import '../../models/models.dart';
 import '../../widgets/common.dart';
 import '../../widgets/ui.dart';
 import '../cards/cards_strip.dart';
 import 'key_documents_card.dart';
 
+/// Your own records at a glance. Family and groups live on the Profiles tab.
 class HomeScreen extends ConsumerWidget {
   const HomeScreen({super.key});
 
@@ -23,33 +26,145 @@ class HomeScreen extends ConsumerWidget {
   Widget build(BuildContext context, WidgetRef ref) {
     final c = context.c;
     final s = ref.watch(settingsProvider);
-    final profiles = ref.watch(profilesProvider).valueOrNull ?? const <Profile>[];
+    final all = ref.watch(profilesProvider).valueOrNull ?? const <Profile>[];
     final records = ref.watch(allRecordsProvider).valueOrNull ?? const <VaultRecord>[];
     final notes = ref.watch(notesProvider).valueOrNull ?? const <Note>[];
-    final cats = ref.watch(categoriesProvider).valueOrNull ?? const <Category>[];
-    final cards = ref.watch(cardsProvider).valueOrNull ?? const [];
+    final meId = ProfilesRepository.meId;
+    final me = all.where((p) => p.id == meId).firstOrNull;
 
-    final expired = records.where((r) => (r.daysLeft ?? 1) < 0).length;
-    final soon = records.where((r) => r.daysLeft != null && r.daysLeft! >= 0 && r.daysLeft! <= 30).length;
-    final next90 = records.where((r) => r.daysLeft != null && r.daysLeft! >= 0 && r.daysLeft! <= 90).length;
+    final mine = records.where((r) => r.profileId == meId).toList()
+      ..sort((a, b) {
+        // dated records soonest first, then everything else by last update
+        if (a.expiryDate != null && b.expiryDate != null) return a.expiryDate!.compareTo(b.expiryDate!);
+        if (a.expiryDate != null) return -1;
+        if (b.expiryDate != null) return 1;
+        return b.updatedAt.compareTo(a.updatedAt);
+      });
+    final myNotes = notes.where((n) => n.profileId == null || n.profileId == meId).toList();
+    final expired = mine.where((r) => (r.daysLeft ?? 1) < 0).length;
+    final soon = mine.where((r) => r.daysLeft != null && r.daysLeft! >= 0 && r.daysLeft! <= 30).length;
+    final next90 = mine.where((r) => r.daysLeft != null && r.daysLeft! >= 0 && r.daysLeft! <= 90).length;
+    final reminders = myNotes.where((n) => n.hasOpenReminder).toList()..sort((a, b) => a.remindAt!.compareTo(b.remindAt!));
+    final others = all.where((p) => p.id != meId).toList();
     final first = s.userName.split(' ').first;
 
+    final recordsSection = Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
+      SectionLabel('My records',
+          trailing: mine.length > 6 && meId != null
+              ? TextButton(
+                  style: TextButton.styleFrom(minimumSize: const Size(0, 28), padding: EdgeInsets.zero),
+                  onPressed: () => context.push('/profiles/$meId'),
+                  child: Text('See all ${mine.length}'),
+                )
+              : null),
+      if (mine.isEmpty)
+        Group(children: [
+          EmptyState(
+            icon: Icons.badge_rounded,
+            title: 'Add your first record',
+            body: 'Your ID card, passport, driving licence, bank cards, bills… with photos and PDFs.',
+            action: FilledButton.icon(
+              onPressed: () => context.push('/records/new?profile=${meId ?? ''}'),
+              icon: const Icon(Icons.add_rounded),
+              label: const Text('Add record'),
+            ),
+          ),
+        ])
+      else
+        Group(children: [for (final r in mine.take(6)) RecordTile(record: r)]),
+    ]);
+
+    final sideSection = Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
+      if (reminders.isNotEmpty) ...[
+        SectionLabel('Coming up',
+            trailing: TextButton(
+              style: TextButton.styleFrom(minimumSize: const Size(0, 28), padding: EdgeInsets.zero),
+              onPressed: () => context.go('/reminders'),
+              child: const Text('All reminders'),
+            )),
+        Group(children: [
+          for (final n in reminders.take(3))
+            AppRow(
+              leading: const IconTile(icon: Icons.alarm_rounded),
+              title: n.displayTitle,
+              subtitle: '${fmtShort(n.remindAt)}, ${DateFormat.jm().format(n.remindAt!)}',
+              chevron: true,
+              onTap: () => context.push('/notes/${n.id}'),
+            ),
+        ]),
+      ],
+      if (meId != null) ...[
+        const SectionLabel('My business cards'),
+        CardsStrip(profileId: meId),
+      ],
+      const SectionLabel('Family and groups'),
+      Material(
+        color: c.surface,
+        shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(radius), side: BorderSide(color: c.line)),
+        clipBehavior: Clip.antiAlias,
+        child: InkWell(
+          onTap: () => context.go('/people'),
+          child: Padding(
+            padding: const EdgeInsets.all(16),
+            child: Row(children: [
+              SizedBox(
+                width: others.isEmpty ? 44 : 44 + 26.0 * (others.take(4).length - 1),
+                height: 44,
+                child: others.isEmpty
+                    ? const IconTile(icon: Icons.group_add_rounded, size: 44)
+                    : Stack(children: [
+                        for (var i = 0; i < others.take(4).length; i++)
+                          Positioned(
+                            left: 26.0 * i,
+                            child: Container(
+                              decoration: BoxDecoration(shape: BoxShape.circle, border: Border.all(color: c.surface, width: 2)),
+                              child: PersonAvatar(profile: others[i], radius: 20),
+                            ),
+                          ),
+                      ]),
+              ),
+              const SizedBox(width: 14),
+              Expanded(
+                child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+                  Text(others.isEmpty ? 'Add family and groups' : _summary(others),
+                      style: const TextStyle(fontSize: 15, fontWeight: FontWeight.w600)),
+                  Text(
+                    others.isEmpty ? 'Keep records for your family, your home and more' : 'Their records, documents and cards',
+                    style: TextStyle(color: c.muted, fontSize: 13),
+                  ),
+                ]),
+              ),
+              Icon(Icons.chevron_right_rounded, color: c.muted),
+            ]),
+          ),
+        ),
+      ),
+    ]);
+
     return Scaffold(
+      floatingActionButton: FloatingActionButton.extended(
+        onPressed: () => context.push('/records/new?profile=${meId ?? ''}'),
+        icon: const Icon(Icons.add_rounded),
+        label: const Text('Add record'),
+      ),
       body: SafeArea(
         bottom: false,
         child: RefreshIndicator(
           onRefresh: () async => refreshAll(ref),
           child: PageBody(children: [
             PageHeader(
-              subtitle: first.isEmpty ? _greeting() : '${_greeting()}, $first',
-              title: 'Your records',
+              subtitle: _greeting(),
+              title: first.isEmpty ? 'Your records' : first,
               actions: [
-                IconBtn(icon: Icons.person_add_alt_1_rounded, tooltip: 'Add person', onPressed: () => context.push('/profiles/new')),
+                if (me != null)
+                  InkWell(
+                    customBorder: const CircleBorder(),
+                    onTap: () => context.push('/profiles/${me.id}'),
+                    child: PersonAvatar(profile: me, radius: 24),
+                  ),
               ],
             ),
             const SizedBox(height: 14),
-
-            // Search
             Material(
               color: c.surface,
               shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(14), side: BorderSide(color: c.line)),
@@ -62,174 +177,68 @@ class HomeScreen extends ConsumerWidget {
                     const SizedBox(width: 14),
                     Icon(Icons.search_rounded, color: c.muted),
                     const SizedBox(width: 10),
-                    Text('Search passports, policies, numbers…', style: TextStyle(color: c.muted, fontSize: 15)),
+                    Expanded(
+                      child: Text('Search everyone: people, records, notes…',
+                          maxLines: 1, overflow: TextOverflow.ellipsis, style: TextStyle(color: c.muted, fontSize: 15)),
+                    ),
                   ]),
                 ),
               ),
             ),
-
-            if (profiles.isEmpty) ...[
-              const SizedBox(height: 20),
-              Container(
-                padding: const EdgeInsets.fromLTRB(20, 26, 20, 22),
-                decoration: BoxDecoration(color: c.surface, borderRadius: BorderRadius.circular(radius), border: Border.all(color: c.line)),
-                child: Column(children: [
-                  const IconTile(icon: Icons.family_restroom_rounded, size: 64),
-                  const SizedBox(height: 16),
-                  Text('Add the first person', style: Theme.of(context).textTheme.titleLarge),
-                  const SizedBox(height: 6),
-                  Text('Start with yourself, then add family members. Each person gets their own documents, notes and reminders.',
-                      textAlign: TextAlign.center, style: TextStyle(color: c.muted, height: 1.5)),
-                  const SizedBox(height: 18),
-                  FilledButton.icon(
-                    onPressed: () => context.push('/profiles/new'),
-                    icon: const Icon(Icons.person_add_alt_1_rounded),
-                    label: const Text('Add a person'),
-                  ),
-                ]),
-              ),
-            ] else ...[
-              if (expired + soon > 0) ...[
-                const SizedBox(height: 14),
-                NoticeBanner(
-                  icon: expired > 0 ? Icons.error_rounded : Icons.schedule_rounded,
-                  tone: expired > 0 ? Tone.bad : Tone.warn,
-                  title: '${expired + soon} ${expired + soon == 1 ? 'document needs' : 'documents need'} attention',
-                  subtitle: [if (expired > 0) '$expired expired', if (soon > 0) '$soon expiring within 30 days'].join(', '),
-                  onTap: () => context.go('/reminders'),
-                ),
-              ],
+            if (expired + soon > 0) ...[
               const SizedBox(height: 14),
-              Row(children: [
-                Expanded(child: StatTile(value: '${profiles.length}', label: profiles.length == 1 ? 'person' : 'people')),
-                const SizedBox(width: 10),
-                Expanded(child: StatTile(value: '${records.length}', label: 'records')),
-                const SizedBox(width: 10),
-                Expanded(
-                  child: StatTile(
-                    value: '$next90',
-                    label: 'expiring',
-                    tone: next90 > 0 ? Tone.warn : null,
-                    onTap: () => context.go('/reminders'),
-                  ),
-                ),
-                const SizedBox(width: 10),
-                Expanded(child: StatTile(value: '${notes.length}', label: 'notes', onTap: () => context.go('/notes'))),
-              ]),
-
-              SectionLabel('People',
-                  trailing: TextButton(
-                    style: TextButton.styleFrom(minimumSize: const Size(0, 28), padding: EdgeInsets.zero),
-                    onPressed: () => context.push('/profiles/new'),
-                    child: const Text('Add'),
-                  )),
-              SizedBox(
-                height: 118,
-                child: ListView.separated(
-                  scrollDirection: Axis.horizontal,
-                  itemCount: profiles.length,
-                  separatorBuilder: (_, __) => const SizedBox(width: 10),
-                  itemBuilder: (_, i) {
-                    final p = profiles[i];
-                    final n = records.where((r) => r.profileId == p.id).length;
-                    return _PersonCard(profile: p, count: n);
-                  },
-                ),
+              NoticeBanner(
+                icon: expired > 0 ? Icons.error_rounded : Icons.schedule_rounded,
+                tone: expired > 0 ? Tone.bad : Tone.warn,
+                title: '${expired + soon} of your ${expired + soon == 1 ? 'documents needs' : 'documents need'} attention',
+                subtitle: [if (expired > 0) '$expired expired or overdue', if (soon > 0) '$soon due within 30 days'].join(', '),
+                onTap: () => context.go('/reminders'),
               ),
-
-              const SectionLabel('Key documents'),
-              const KeyDocumentsCard(),
-
-              if (cards.isNotEmpty) ...[
-                const SectionLabel('Business cards'),
-                const CardsStrip(),
-              ],
-
-              const SectionLabel('Categories'),
-              LayoutBuilder(builder: (context, box) {
-                final cols = box.maxWidth > 560 ? 4 : 3;
-                return GridView.count(
-                  crossAxisCount: cols,
-                  shrinkWrap: true,
-                  physics: const NeverScrollableScrollPhysics(),
-                  mainAxisSpacing: 10,
-                  crossAxisSpacing: 10,
-                  childAspectRatio: 1.05,
-                  children: [
-                    for (final cat in cats)
-                      _CategoryTile(category: cat, count: records.where((r) => r.categoryId == cat.id).length),
-                  ],
-                );
-              }),
             ],
-          ]),
-        ),
-      ),
-    );
-  }
-}
-
-class _PersonCard extends StatelessWidget {
-  const _PersonCard({required this.profile, required this.count});
-  final Profile profile;
-  final int count;
-
-  @override
-  Widget build(BuildContext context) {
-    final c = context.c;
-    return Material(
-      color: c.surface,
-      shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(radius), side: BorderSide(color: c.line)),
-      clipBehavior: Clip.antiAlias,
-      child: InkWell(
-        onTap: () => context.push('/profiles/${profile.id}'),
-        child: SizedBox(
-          width: 128,
-          child: Padding(
-            padding: const EdgeInsets.all(12),
-            child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-              PersonAvatar(profile: profile, radius: 20),
-              const Spacer(),
-              Text(profile.fullName.split(' ').first,
-                  maxLines: 1, overflow: TextOverflow.ellipsis, style: const TextStyle(fontSize: 15, fontWeight: FontWeight.w600)),
-              Text(
-                '${profile.relationship ?? 'Person'} · $count',
-                maxLines: 1,
-                overflow: TextOverflow.ellipsis,
-                style: TextStyle(fontSize: 12.5, color: c.muted),
+            const SizedBox(height: 14),
+            Row(children: [
+              Expanded(
+                child: StatTile(
+                  value: '${mine.length}',
+                  label: 'my records',
+                  onTap: meId == null ? null : () => context.push('/profiles/$meId'),
+                ),
               ),
+              const SizedBox(width: 10),
+              Expanded(
+                child: StatTile(value: '$next90', label: 'expiring', tone: next90 > 0 ? Tone.warn : null, onTap: () => context.go('/reminders')),
+              ),
+              const SizedBox(width: 10),
+              Expanded(child: StatTile(value: '${myNotes.length}', label: 'notes', onTap: () => context.go('/notes'))),
+              const SizedBox(width: 10),
+              Expanded(child: StatTile(value: '${others.length}', label: 'profiles', onTap: () => context.go('/people'))),
             ]),
-          ),
-        ),
-      ),
-    );
-  }
-}
-
-class _CategoryTile extends StatelessWidget {
-  const _CategoryTile({required this.category, required this.count});
-  final Category category;
-  final int count;
-
-  @override
-  Widget build(BuildContext context) {
-    final c = context.c;
-    return Material(
-      color: c.surface,
-      shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(16), side: BorderSide(color: c.line)),
-      clipBehavior: Clip.antiAlias,
-      child: InkWell(
-        onTap: () => context.push('/categories/${category.id}'),
-        child: Padding(
-          padding: const EdgeInsets.all(12),
-          child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-            CategoryIcon(category: category, size: 36),
-            const Spacer(),
-            Text(category.name, maxLines: 2, overflow: TextOverflow.ellipsis, style: const TextStyle(fontSize: 13.5, fontWeight: FontWeight.w600, height: 1.2)),
-            Text(count == 0 ? 'Empty' : '$count', style: TextStyle(fontSize: 12, color: c.muted)),
+            if (meId != null) ...[
+              const SectionLabel('My key documents'),
+              KeyDocumentsCard(only: meId),
+            ],
+            LayoutBuilder(builder: (context, box) {
+              if (box.maxWidth < 860) {
+                return Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [recordsSection, sideSection]);
+              }
+              return Row(crossAxisAlignment: CrossAxisAlignment.start, children: [
+                Expanded(flex: 3, child: recordsSection),
+                const SizedBox(width: 24),
+                Expanded(flex: 2, child: sideSection),
+              ]);
+            }),
           ]),
         ),
       ),
     );
+  }
+
+  String _summary(List<Profile> others) {
+    final p = others.where((x) => !x.isGroup).length;
+    final g = others.where((x) => x.isGroup).length;
+    return [
+      if (p > 0) '$p ${p == 1 ? 'person' : 'people'}',
+      if (g > 0) '$g ${g == 1 ? 'group' : 'groups'}',
+    ].join(' and ');
   }
 }

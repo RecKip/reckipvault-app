@@ -49,6 +49,34 @@ class ProfilesRepository {
     return Profile.fromMap(m);
   }
 
+  /// Your own profile ("Self"). Finds it, or creates it, and remembers its id.
+  static Future<String> ensureMe(String name) async {
+    final saved = LocalDb.meta.get('me_profile_id');
+    if (saved != null && LocalDb.profiles.containsKey(saved)) return saved;
+    final self = LocalDb.rows(LocalDb.profiles).where((p) => p['relationship'] == 'Self' && p['kind'] != 'group').firstOrNull;
+    String id;
+    if (self != null) {
+      id = self['id'] as String;
+    } else {
+      final now = LocalDb.now();
+      id = _uuid.v4();
+      await LocalDb.put(LocalDb.profiles, {
+        ...Profile.editable(fullName: name.trim().isEmpty ? 'Me' : name, relationship: 'Self'),
+        'id': id,
+        'owner_id': localOwner,
+        'created_at': now,
+        'updated_at': now,
+      });
+    }
+    await LocalDb.meta.put('me_profile_id', id);
+    return id;
+  }
+
+  static String? get meId {
+    final id = LocalDb.meta.get('me_profile_id');
+    return id != null && LocalDb.profiles.containsKey(id) ? id : null;
+  }
+
   Future<Profile> create(Map<String, dynamic> values) async {
     final now = LocalDb.now();
     final m = {...values, 'id': _uuid.v4(), 'owner_id': localOwner, 'created_at': now, 'updated_at': now};
@@ -62,6 +90,28 @@ class ProfilesRepository {
     await LocalDb.put(LocalDb.profiles, {...m, ...values, 'updated_at': LocalDb.now()});
   }
 
+  /// Stores a profile picture and returns nothing; replaces any old one.
+  Future<void> setAvatar(String id, String fileName, Uint8List bytes) async {
+    final m = LocalDb.row(LocalDb.profiles, id);
+    if (m == null) throw NotFound('This person');
+    final old = m['avatar_path'] as String?;
+    final ext = fileName.contains('.') ? fileName.split('.').last.toLowerCase() : 'jpg';
+    final path = '$id/avatar-${_uuid.v4()}.$ext';
+    await LocalDb.files.put(path, bytes);
+    await LocalDb.put(LocalDb.profiles, {...m, 'avatar_path': path, 'updated_at': LocalDb.now()});
+    if (old != null) await LocalDb.files.delete(old);
+  }
+
+  Future<void> removeAvatar(String id) async {
+    final m = LocalDb.row(LocalDb.profiles, id);
+    if (m == null) return;
+    final old = m['avatar_path'] as String?;
+    await LocalDb.put(LocalDb.profiles, {...m, 'avatar_path': null, 'updated_at': LocalDb.now()});
+    if (old != null) await LocalDb.files.delete(old);
+  }
+
+  Future<Uint8List?> avatar(String path) => LocalDb.files.get(path);
+
   /// Deletes the person and everything that belongs to them.
   Future<void> delete(String id) async {
     for (final r in LocalDb.rows(LocalDb.records).where((r) => r['profile_id'] == id)) {
@@ -73,6 +123,15 @@ class ProfilesRepository {
     for (final c in LocalDb.rows(LocalDb.cards).where((c) => c['profile_id'] == id)) {
       await CardsRepository().delete(BusinessCard.fromMap(c));
     }
+    // Leave any groups this person was a member of.
+    for (final g in LocalDb.rows(LocalDb.profiles)) {
+      final members = ((g['member_ids'] as List?) ?? const []).cast<String>();
+      if (members.contains(id)) {
+        await LocalDb.put(LocalDb.profiles, {...g, 'member_ids': members.where((x) => x != id).toList()});
+      }
+    }
+    final avatar = LocalDb.row(LocalDb.profiles, id)?['avatar_path'] as String?;
+    if (avatar != null) await LocalDb.files.delete(avatar);
     await LocalDb.profiles.delete(id);
   }
 }

@@ -4,6 +4,11 @@ DateTime? _date(dynamic v) => v == null ? null : DateTime.parse(v as String);
 String? _iso(DateTime? d) => d == null ? null : DateFormat('yyyy-MM-dd').format(d);
 
 /// A person whose records are kept (you, spouse, child, parent...).
+/// Group types for shared records (a home, a business, a shared car…).
+const groupTypes = ['Home', 'Family', 'Business', 'Vehicle', 'Property', 'Other'];
+
+/// A person whose records are kept (you, spouse, child, parent…), or a
+/// group for shared things (your home, a business) with optional members.
 class Profile {
   final String id;
   final String ownerId;
@@ -16,6 +21,11 @@ class Profile {
   final String? emergencyContact;
   final String? notes;
 
+  /// 'person' or 'group'.
+  final String kind;
+  final String? groupType;
+  final List<String> memberIds;
+
   const Profile({
     required this.id,
     required this.ownerId,
@@ -27,7 +37,15 @@ class Profile {
     this.avatarPath,
     this.emergencyContact,
     this.notes,
+    this.kind = 'person',
+    this.groupType,
+    this.memberIds = const [],
   });
+
+  bool get isGroup => kind == 'group';
+
+  /// "Self", "Spouse"… for people; "Home", "Business"… for groups.
+  String get label => isGroup ? (groupType ?? 'Group') : (relationship ?? 'Person');
 
   String get initials {
     final parts = fullName.trim().split(RegExp(r'\s+')).where((p) => p.isNotEmpty).toList();
@@ -48,9 +66,12 @@ class Profile {
         avatarPath: m['avatar_path'] as String?,
         emergencyContact: m['emergency_contact'] as String?,
         notes: m['notes'] as String?,
+        kind: (m['kind'] as String?) ?? 'person',
+        groupType: m['group_type'] as String?,
+        memberIds: ((m['member_ids'] as List?) ?? const []).cast<String>(),
       );
 
-  /// Editable columns only (id/owner are set by the database).
+  /// Editable columns only (id/owner are set by the repository).
   static Map<String, dynamic> editable({
     required String fullName,
     String? relationship,
@@ -59,6 +80,9 @@ class Profile {
     String? bloodGroup,
     String? emergencyContact,
     String? notes,
+    String kind = 'person',
+    String? groupType,
+    List<String> memberIds = const [],
   }) =>
       {
         'full_name': fullName.trim(),
@@ -68,6 +92,9 @@ class Profile {
         'blood_group': bloodGroup,
         'emergency_contact': emergencyContact,
         'notes': notes,
+        'kind': kind,
+        'group_type': groupType,
+        'member_ids': memberIds,
       };
 }
 

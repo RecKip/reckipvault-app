@@ -299,25 +299,43 @@ class IconBtn extends StatelessWidget {
   }
 }
 
-/// Centered page body with the same max width as the other apps.
+/// Page body that uses the full window width, with roomier padding on
+/// wide screens (web, tablets).
 class PageBody extends StatelessWidget {
   const PageBody({super.key, required this.children, this.padding, this.controller});
   final List<Widget> children;
   final EdgeInsets? padding;
   final ScrollController? controller;
 
+  static bool isWide(BuildContext context) => MediaQuery.sizeOf(context).width >= 900;
+
   @override
-  Widget build(BuildContext context) => Align(
-        alignment: Alignment.topCenter,
-        child: ConstrainedBox(
-          constraints: const BoxConstraints(maxWidth: 680),
-          child: ListView(
-            controller: controller,
-            padding: padding ?? const EdgeInsets.fromLTRB(18, 12, 18, 110),
-            children: children,
-          ),
-        ),
-      );
+  Widget build(BuildContext context) {
+    final wide = isWide(context);
+    final base = padding ?? const EdgeInsets.fromLTRB(18, 12, 18, 110);
+    final p = wide ? base.copyWith(left: 36, right: 36, top: base.top + 12) : base;
+    return ListView(controller: controller, padding: p, children: children);
+  }
+}
+
+/// Lays fields out in two columns on wide screens, one column on phones.
+class FieldGrid extends StatelessWidget {
+  const FieldGrid({super.key, required this.children, this.gap = 14, this.minColumnWidth = 340});
+  final List<Widget> children;
+  final double gap;
+  final double minColumnWidth;
+
+  @override
+  Widget build(BuildContext context) => LayoutBuilder(builder: (context, box) {
+        final cols = (box.maxWidth / minColumnWidth).floor().clamp(1, 3);
+        if (cols == 1) {
+          return Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
+            for (var i = 0; i < children.length; i++) ...[if (i > 0) SizedBox(height: gap), children[i]],
+          ]);
+        }
+        final w = (box.maxWidth - gap * (cols - 1)) / cols;
+        return Wrap(spacing: gap, runSpacing: gap, children: [for (final c in children) SizedBox(width: w, child: c)]);
+      });
 }
 
 /// RecKip mark with soft accent rings (lock and welcome screens).

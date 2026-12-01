@@ -75,20 +75,33 @@ Color personColor(String id, ColorScheme scheme) {
   return palette[id.hashCode.abs() % palette.length];
 }
 
-class PersonAvatar extends StatelessWidget {
+/// Round picture for a person or group: their photo if set, otherwise
+/// initials (people) or the group's icon.
+class PersonAvatar extends ConsumerWidget {
   const PersonAvatar({super.key, required this.profile, this.radius = 24});
   final Profile profile;
   final double radius;
 
   @override
-  Widget build(BuildContext context) {
+  Widget build(BuildContext context, WidgetRef ref) {
     final col = personColor(profile.id, Theme.of(context).colorScheme);
     final dark = Theme.of(context).brightness == Brightness.dark;
+    final fg = dark ? Color.lerp(col, Colors.white, 0.45)! : col;
+    final path = profile.avatarPath;
+    final bytes = path == null ? null : ref.watch(avatarProvider(path)).valueOrNull;
+    if (bytes != null) {
+      return CircleAvatar(
+        radius: radius,
+        backgroundColor: col.withValues(alpha: 0.14),
+        backgroundImage: ResizeImage(MemoryImage(bytes), width: (radius * 6).round(), policy: ResizeImagePolicy.fit),
+      );
+    }
     return CircleAvatar(
       radius: radius,
       backgroundColor: col.withValues(alpha: dark ? 0.28 : 0.14),
-      child: Text(profile.initials,
-          style: TextStyle(fontFamily: headingFont, color: dark ? Color.lerp(col, Colors.white, 0.45) : col, fontWeight: FontWeight.w700, fontSize: radius * 0.62)),
+      child: profile.isGroup
+          ? Icon(groupIcon(profile.groupType), color: fg, size: radius * 0.95)
+          : Text(profile.initials, style: TextStyle(fontFamily: headingFont, color: fg, fontWeight: FontWeight.w700, fontSize: radius * 0.62)),
     );
   }
 }

@@ -10,11 +10,16 @@ import '../../widgets/ui.dart';
 /// The documents people most often need to renew, per person:
 /// national ID card, passport and driving licence — with expiry status at a glance.
 class KeyDocumentsCard extends ConsumerWidget {
-  const KeyDocumentsCard({super.key});
+  const KeyDocumentsCard({super.key, this.only});
+
+  /// Show just this person (Home shows only you).
+  final String? only;
 
   @override
   Widget build(BuildContext context, WidgetRef ref) {
-    final profiles = ref.watch(profilesProvider).valueOrNull ?? const <Profile>[];
+    final profiles = (ref.watch(profilesProvider).valueOrNull ?? const <Profile>[])
+        .where((p) => !p.isGroup && (only == null || p.id == only))
+        .toList();
     final records = ref.watch(allRecordsProvider).valueOrNull ?? const <VaultRecord>[];
     final cats = ref.watch(categoriesProvider).valueOrNull ?? const <Category>[];
     if (profiles.isEmpty || cats.isEmpty) return const SizedBox.shrink();

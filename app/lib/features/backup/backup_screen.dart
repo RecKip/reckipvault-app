@@ -104,11 +104,10 @@ class _BackupScreenState extends ConsumerState<BackupScreen> {
 
     return Scaffold(
       appBar: AppBar(title: const Text('Back up and restore')),
-      body: Center(
-        child: ConstrainedBox(
-          constraints: const BoxConstraints(maxWidth: 560),
-          child: ListView(
-            padding: const EdgeInsets.all(16),
+      body: Align(
+        alignment: Alignment.topLeft,
+        child: PageBody(
+            padding: const EdgeInsets.fromLTRB(18, 8, 18, 40),
             children: [
               Group(padding: EdgeInsets.zero, children: [
                 Padding(

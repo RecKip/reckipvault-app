@@ -164,12 +164,11 @@ class _CardEditorScreenState extends ConsumerState<CardEditorScreen> {
       ),
       body: Form(
         key: _form,
-        child: Center(
-          child: ConstrainedBox(
-            constraints: const BoxConstraints(maxWidth: 560),
-            child: ListView(
-              padding: const EdgeInsets.all(16),
-              children: [
+        child: PageBody(
+          padding: const EdgeInsets.fromLTRB(18, 8, 18, 40),
+          children: [
+            LayoutBuilder(builder: (context, box) {
+              final design = Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
                 BusinessCardView(card: _draft(), logoBytes: _newLogo),
                 const SizedBox(height: 16),
                 Text('Colour', style: Theme.of(context).textTheme.labelLarge),
@@ -209,7 +208,8 @@ class _CardEditorScreenState extends ConsumerState<CardEditorScreen> {
                       child: const Text('Remove'),
                     ),
                 ]),
-                const SizedBox(height: 16),
+              ]);
+              final form = FieldGrid(gap: 12, children: [
                 field('label', 'Card name', hint: 'Work, Personal…', cap: TextCapitalization.words),
                 field('full_name', 'Full name', required: true, cap: TextCapitalization.words),
                 field('job_title', 'Job title', cap: TextCapitalization.words),
@@ -222,9 +222,17 @@ class _CardEditorScreenState extends ConsumerState<CardEditorScreen> {
                 field('linkedin', 'LinkedIn', type: TextInputType.url, hint: 'linkedin.com/in/…'),
                 field('address', 'Address', maxLines: 2),
                 field('tagline', 'About / tagline', maxLines: 2, hint: 'Shown on the back of the wallet pass'),
-              ],
-            ),
-          ),
+              ]);
+              if (box.maxWidth < 860) {
+                return Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [design, const SizedBox(height: 16), form]);
+              }
+              return Row(crossAxisAlignment: CrossAxisAlignment.start, children: [
+                SizedBox(width: 480, child: design),
+                const SizedBox(width: 32),
+                Expanded(child: form),
+              ]);
+            }),
+          ],
         ),
       ),
     );

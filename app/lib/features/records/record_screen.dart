@@ -143,6 +143,8 @@ class _RecordScreenState extends ConsumerState<RecordScreen> {
           const SizedBox(height: 16),
           _ExpiryCard(record: r, category: cat),
         ],
+        LayoutBuilder(builder: (context, box) {
+          final detailsCol = <Widget>[
         SectionLabel(
           'Details',
           trailing: r.isSensitive
@@ -161,6 +163,14 @@ class _RecordScreenState extends ConsumerState<RecordScreen> {
           if (rows.isEmpty && r.issueDate == null)
             Padding(padding: const EdgeInsets.all(16), child: Text('No details yet. Tap edit to add them.', style: TextStyle(color: c.muted))),
         ]),
+        if (r.notes != null) ...[
+          const SectionLabel('Notes'),
+          Group(padding: const EdgeInsets.all(16), children: [
+            hidden ? Text('••••••••', style: TextStyle(color: c.muted)) : SelectableText(r.notes!, style: const TextStyle(height: 1.5)),
+          ]),
+        ],
+          ];
+          final filesCol = <Widget>[
         SectionLabel('Files', trailing: _uploading ? const SizedBox(width: 16, height: 16, child: CircularProgressIndicator(strokeWidth: 2)) : null),
         Container(
           padding: const EdgeInsets.all(14),
@@ -192,12 +202,16 @@ class _RecordScreenState extends ConsumerState<RecordScreen> {
             ]),
           ]),
         ),
-        if (r.notes != null) ...[
-          const SectionLabel('Notes'),
-          Group(padding: const EdgeInsets.all(16), children: [
-            hidden ? Text('••••••••', style: TextStyle(color: c.muted)) : SelectableText(r.notes!, style: const TextStyle(height: 1.5)),
-          ]),
-        ],
+          ];
+          if (box.maxWidth < 860) {
+            return Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [...detailsCol, ...filesCol]);
+          }
+          return Row(crossAxisAlignment: CrossAxisAlignment.start, children: [
+            Expanded(flex: 3, child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: detailsCol)),
+            const SizedBox(width: 24),
+            Expanded(flex: 2, child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: filesCol)),
+          ]);
+        }),
         const SizedBox(height: 16),
         Text('Updated ${fmtDate(r.updatedAt.toLocal())}', textAlign: TextAlign.center, style: TextStyle(color: c.muted, fontSize: 12)),
       ],

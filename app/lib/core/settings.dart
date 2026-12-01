@@ -1,5 +1,6 @@
 import 'dart:convert';
 import 'dart:math';
+import 'dart:typed_data';
 
 import 'package:crypto/crypto.dart';
 import 'package:flutter/material.dart';
@@ -27,6 +28,23 @@ class Settings extends ChangeNotifier {
     await LocalDb.meta.put('user_name', name.trim());
     await LocalDb.meta.put('user_email', email.trim());
     await LocalDb.meta.put('user_phone', phone.trim());
+    notifyListeners();
+  }
+
+  /// Storage key of your profile picture in the files box, if any.
+  String get userAvatar => _get('user_avatar');
+
+  Future<void> setUserAvatar(String fileName, List<int>? bytes) async {
+    final old = userAvatar;
+    if (bytes == null) {
+      await LocalDb.meta.delete('user_avatar');
+    } else {
+      final ext = fileName.contains('.') ? fileName.split('.').last.toLowerCase() : 'jpg';
+      final key = 'me/avatar-${DateTime.now().microsecondsSinceEpoch}.$ext';
+      await LocalDb.files.put(key, Uint8List.fromList(bytes));
+      await LocalDb.meta.put('user_avatar', key);
+    }
+    if (old.isNotEmpty) await LocalDb.files.delete(old);
     notifyListeners();
   }
 

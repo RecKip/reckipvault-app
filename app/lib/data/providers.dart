@@ -63,6 +63,10 @@ final cardProvider = FutureProvider.autoDispose
 final cardLogoProvider = FutureProvider.autoDispose
     .family<Uint8List, String>((ref, path) => ref.watch(cardsRepoProvider).downloadLogo(path));
 
+/// Picture bytes for a person/group or for you (by storage key).
+final avatarProvider = FutureProvider.autoDispose
+    .family<Uint8List?, String>((ref, path) => ref.watch(profilesRepoProvider).avatar(path));
+
 /// Keeps on-device notifications in step with the data. Re-runs whenever
 /// records or notes are invalidated (refreshAll).
 final reminderSyncProvider = FutureProvider.autoDispose<void>((ref) async {
@@ -86,4 +90,5 @@ void refreshAll(WidgetRef ref) {
   ref.invalidate(noteProvider);
   ref.invalidate(cardsProvider);
   ref.invalidate(cardProvider);
+  ref.invalidate(avatarProvider);
 }

@@ -6,6 +6,7 @@ import 'package:local_auth/local_auth.dart';
 
 import '../../core/settings.dart';
 import '../../core/theme.dart';
+import '../../data/repositories.dart';
 import '../../widgets/ui.dart';
 import 'pin_pad.dart';
 
@@ -280,6 +281,7 @@ class _WelcomeState extends State<_Welcome> {
     }
     final s = Settings.instance;
     await s.setUser(name: _name.text);
+    await ProfilesRepository.ensureMe(_name.text);
     if (await biometricAvailable()) {
       _first = pin;
       setState(() => _step = _Step.bio);

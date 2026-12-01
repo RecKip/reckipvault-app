@@ -1,6 +1,9 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
+import 'package:go_router/go_router.dart';
+
+import '../../core/theme.dart';
 import '../../data/providers.dart';
 import '../../models/models.dart';
 import '../../widgets/common.dart';
@@ -21,10 +24,17 @@ class CategoryRecordsScreen extends ConsumerWidget {
         value: records,
         onRetry: () => ref.invalidate(recordsForCategoryProvider(categoryId)),
         builder: (list) => list.isEmpty
-            ? EmptyState(
-                icon: Icons.inbox_outlined,
-                title: 'No ${cat?.name.toLowerCase() ?? ''} records yet',
-                body: 'Open a person and add one from there.',
+            ? Center(
+                child: EmptyState(
+                  icon: categoryIcon(cat?.icon ?? 'folder'),
+                  title: 'No ${cat?.name.toLowerCase() ?? ''} records yet',
+                  body: 'Add one for a person or a group.',
+                  action: FilledButton.icon(
+                    onPressed: () => context.push('/records/new?category=$categoryId'),
+                    icon: const Icon(Icons.add_rounded),
+                    label: const Text('Add record'),
+                  ),
+                ),
               )
             : PageBody(padding: const EdgeInsets.fromLTRB(18, 8, 18, 40), children: [
                 Group(children: [for (final r in list) RecordTile(record: r, showPerson: true)]),

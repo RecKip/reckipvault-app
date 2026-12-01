@@ -36,6 +36,7 @@ String? _firstExisting(List<String> paths) {
 
 late String recordId;
 late String profileId;
+late String groupId;
 
 Future<void> _seed() async {
   final dir = await Directory.systemTemp.createTemp('reckip_shots');
@@ -79,6 +80,13 @@ Future<void> _seed() async {
   await notes.create(Note.editable(title: 'Book flu vaccine', body: 'Clinic opens at 9.', profileId: mia.id, remindAt: DateTime.now().add(const Duration(days: 6)), color: '#0F6E56'));
   await notes.create(Note.editable(title: 'Renew car insurance', body: 'Compare quotes first.', remindAt: DateTime.now().add(const Duration(days: 12)), isPinned: true));
   await notes.create(Note.editable(title: 'Dentist advice', body: 'Floss daily. Next check-up in six months.', profileId: alex.id));
+  await ProfilesRepository.ensureMe('Alex Morgan');
+  final home = await people.create(Profile.editable(fullName: 'Our home', kind: 'group', groupType: 'Home', memberIds: [alex.id, sam.id]));
+  groupId = home.id;
+  await records.create(VaultRecord.editable(profileId: home.id, categoryId: 'utility', title: 'Electricity bill', fields: {'utility_type': 'Electricity', 'provider': 'City Power'}, expiryDate: inDays(9)));
+  await records.create(VaultRecord.editable(profileId: home.id, categoryId: 'property', title: 'House deed', fields: {'record_type': 'Registry / title deed'}));
+  await records.create(VaultRecord.editable(profileId: home.id, categoryId: 'insurance', title: 'Home insurance', fields: {'insurance_type': 'Home'}, expiryDate: inDays(200)));
+  await records.create(VaultRecord.editable(profileId: alex.id, categoryId: 'card', title: 'Visa debit card', fields: {'card_type': 'Debit', 'network': 'Visa', 'last4': '4417'}, expiryDate: inDays(400)));
   await Settings.instance.setPin('1234');
 }
 
@@ -134,7 +142,12 @@ void main() {
   testWidgets('person', (t) => shoot(t, '/profiles/$profileId', 'person'));
   testWidgets('record', (t) => shoot(t, '/records/$recordId', 'record'));
   testWidgets('record form', (t) => shoot(t, '/records/$recordId/edit', 'record-form'));
-  testWidgets('new record', (t) => shoot(t, '/profiles/$profileId/records/new?category=bank', 'record-new-bank'));
+  testWidgets('new record', (t) => shoot(t, '/records/new?profile=$profileId&category=bank', 'record-new-bank'));
+  testWidgets('profiles tab', (t) => shoot(t, '/people', 'profiles'));
+  testWidgets('profiles wide', (t) => shoot(t, '/people', 'profiles-wide', wide: true));
+  testWidgets('group page', (t) => shoot(t, '/profiles/$groupId', 'group'));
+  testWidgets('group form', (t) => shoot(t, '/profiles/$groupId/edit', 'group-form'));
+  testWidgets('record wide', (t) => shoot(t, '/records/$recordId', 'record-wide', wide: true));
 
   testWidgets('lock screen', (t) async {
     phone(t);

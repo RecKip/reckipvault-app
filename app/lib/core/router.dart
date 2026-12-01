@@ -14,6 +14,7 @@ import '../features/settings/settings_screen.dart';
 import '../features/shell/app_shell.dart';
 import '../features/profiles/profile_form_screen.dart';
 import '../features/profiles/profile_screen.dart';
+import '../features/profiles/profiles_screen.dart';
 import '../features/records/record_form_screen.dart';
 import '../features/records/record_screen.dart';
 
@@ -28,6 +29,7 @@ final routerProvider = Provider<GoRouter>((ref) {
         builder: (_, __, shell) => AppShell(shell: shell),
         branches: [
           StatefulShellBranch(routes: [GoRoute(path: '/', builder: (_, __) => const HomeScreen())]),
+          StatefulShellBranch(routes: [GoRoute(path: '/people', builder: (_, __) => const ProfilesScreen())]),
           StatefulShellBranch(routes: [GoRoute(path: '/reminders', builder: (_, __) => const RemindersScreen())]),
           StatefulShellBranch(routes: [GoRoute(path: '/notes', builder: (_, __) => const NotesScreen())]),
           StatefulShellBranch(routes: [GoRoute(path: '/settings', builder: (_, __) => const SettingsScreen())]),
@@ -49,7 +51,7 @@ final routerProvider = Provider<GoRouter>((ref) {
         path: '/categories/:id',
         builder: (_, s) => CategoryRecordsScreen(categoryId: s.pathParameters['id']!),
       ),
-      GoRoute(path: '/profiles/new', builder: (_, __) => const ProfileFormScreen()),
+      GoRoute(path: '/profiles/new', builder: (_, s) => ProfileFormScreen(group: s.uri.queryParameters['kind'] == 'group')),
       GoRoute(
         path: '/profiles/:id',
         builder: (_, s) => ProfileScreen(profileId: s.pathParameters['id']!),
@@ -77,6 +79,13 @@ final routerProvider = Provider<GoRouter>((ref) {
       GoRoute(
         path: '/cards/:id/edit',
         builder: (_, s) => CardEditorScreen(cardId: s.pathParameters['id']),
+      ),
+      GoRoute(
+        path: '/records/new',
+        builder: (_, s) => RecordFormScreen(
+          profileId: s.uri.queryParameters['profile'],
+          categoryId: s.uri.queryParameters['category'],
+        ),
       ),
       GoRoute(
         path: '/records/:id',

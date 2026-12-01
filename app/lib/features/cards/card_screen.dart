@@ -13,6 +13,7 @@ import '../../core/vcard.dart';
 import '../../data/providers.dart';
 import '../../models/models.dart';
 import '../../widgets/common.dart';
+import '../../widgets/ui.dart';
 import 'business_card_view.dart';
 
 /// View a business card: big QR for in-person sharing, share as image or
@@ -118,14 +119,12 @@ class _CardScreenState extends ConsumerState<CardScreen> {
       body: AsyncView<BusinessCard>(
         value: card,
         onRetry: () => ref.invalidate(cardProvider(widget.cardId)),
-        builder: (c) => Center(
-          child: ConstrainedBox(
-            constraints: const BoxConstraints(maxWidth: 520),
-            child: ListView(
-              padding: const EdgeInsets.all(16),
-              children: [
-                RepaintBoundary(key: _cardKey, child: BusinessCardView(card: c)),
-                const SizedBox(height: 20),
+        builder: (c) => PageBody(
+          padding: const EdgeInsets.fromLTRB(18, 8, 18, 40),
+          children: [
+            LayoutBuilder(builder: (context, box) {
+              final preview = RepaintBoundary(key: _cardKey, child: BusinessCardView(card: c));
+              final actions = Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
                 Row(children: [
                   Expanded(
                     child: Builder(
@@ -159,9 +158,17 @@ class _CardScreenState extends ConsumerState<CardScreen> {
                   'Apple Wallet and Google Wallet passes come with the online version of RecKip.',
                   style: TextStyle(color: Theme.of(context).colorScheme.onSurfaceVariant, fontSize: 13),
                 ),
-              ],
-            ),
-          ),
+              ]);
+              if (box.maxWidth < 860) {
+                return Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [preview, const SizedBox(height: 20), actions]);
+              }
+              return Row(crossAxisAlignment: CrossAxisAlignment.start, children: [
+                SizedBox(width: 500, child: preview),
+                const SizedBox(width: 32),
+                Expanded(child: actions),
+              ]);
+            }),
+          ],
         ),
       ),
     );

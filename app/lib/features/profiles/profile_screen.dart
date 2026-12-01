@@ -56,7 +56,7 @@ class _ProfileScreenState extends ConsumerState<ProfileScreen> {
   Future<void> _delete(Profile p) async {
     final ok = await confirm(context,
         title: 'Delete ${p.fullName}?',
-        message: 'This permanently deletes this person, all their records and every attached file.');
+        message: 'This permanently deletes this ${p.isGroup ? 'group' : 'person'}, all ${p.isGroup ? 'its' : 'their'} records and every attached file.');
     if (!ok) return;
     try {
       await ref.read(profilesRepoProvider).delete(p.id);
@@ -166,13 +166,16 @@ class _ProfileScreenState extends ConsumerState<ProfileScreen> {
   }
 }
 
-class _Header extends StatelessWidget {
+class _Header extends ConsumerWidget {
   const _Header({required this.profile});
   final Profile profile;
 
   @override
-  Widget build(BuildContext context) {
+  Widget build(BuildContext context, WidgetRef ref) {
     final c = context.c;
+    final all = ref.watch(profilesProvider).valueOrNull ?? const <Profile>[];
+    final members = all.where((p) => profile.memberIds.contains(p.id)).toList();
+    final groups = all.where((g) => g.isGroup && g.memberIds.contains(profile.id)).toList();
     final facts = <(IconData, String, String)>[
       if (profile.dateOfBirth != null) (Icons.cake_rounded, 'Born', fmtDate(profile.dateOfBirth)),
       if (profile.bloodGroup != null) (Icons.bloodtype_rounded, 'Blood group', profile.bloodGroup!),
@@ -180,18 +183,59 @@ class _Header extends StatelessWidget {
     ];
     return Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
       const SizedBox(height: 4),
-      Center(child: PersonAvatar(profile: profile, radius: 40)),
+      Center(child: PersonAvatar(profile: profile, radius: 44)),
       const SizedBox(height: 12),
       Text(profile.fullName, textAlign: TextAlign.center, style: Theme.of(context).textTheme.headlineMedium),
-      if (profile.relationship != null) ...[
-        const SizedBox(height: 6),
-        Center(child: AppBadge(profile.relationship!, tone: Tone.accent)),
+      const SizedBox(height: 6),
+      Center(child: AppBadge(profile.isGroup ? '${profile.label} group' : profile.label, tone: Tone.accent)),
+      if (profile.isGroup) ...[
+        const SectionLabel('Members'),
+        if (members.isEmpty)
+          Group(children: [
+            AppRow(
+              leading: const IconTile(icon: Icons.group_add_rounded, size: 34),
+              title: 'Add members',
+              subtitle: 'Choose who shares this group',
+              chevron: true,
+              onTap: () => context.push('/profiles/${profile.id}/edit'),
+            ),
+          ])
+        else
+          SizedBox(
+            height: 86,
+            child: ListView(scrollDirection: Axis.horizontal, children: [
+              for (final m in members)
+                Padding(
+                  padding: const EdgeInsets.only(right: 14),
+                  child: InkWell(
+                    borderRadius: BorderRadius.circular(12),
+                    onTap: () => context.push('/profiles/${m.id}'),
+                    child: Column(children: [
+                      PersonAvatar(profile: m, radius: 26),
+                      const SizedBox(height: 6),
+                      Text(m.fullName.split(' ').first, style: const TextStyle(fontSize: 13, fontWeight: FontWeight.w600)),
+                    ]),
+                  ),
+                ),
+            ]),
+          ),
       ],
       if (facts.isNotEmpty) ...[
         const SizedBox(height: 16),
         Group(children: [
           for (final (icon, label, value) in facts)
             AppRow(leading: IconTile(icon: icon, size: 34, color: c.muted), title: value, subtitle: label),
+        ]),
+      ],
+      if (groups.isNotEmpty) ...[
+        const SectionLabel('Groups'),
+        Wrap(spacing: 8, runSpacing: 8, children: [
+          for (final g in groups)
+            ActionChip(
+              avatar: Icon(groupIcon(g.groupType), size: 18, color: c.accent),
+              label: Text(g.fullName),
+              onPressed: () => context.push('/profiles/${g.id}'),
+            ),
         ]),
       ],
     ]);

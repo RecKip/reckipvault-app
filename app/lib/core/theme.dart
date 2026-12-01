@@ -353,3 +353,13 @@ IconData categoryIcon(String name) => switch (name) {
       'pets' => Icons.pets_rounded,
       _ => Icons.folder_rounded,
     };
+
+/// Icon for a group type (Home, Business…).
+IconData groupIcon(String? type) => switch (type) {
+      'Home' => Icons.home_rounded,
+      'Family' => Icons.family_restroom_rounded,
+      'Business' => Icons.business_center_rounded,
+      'Vehicle' => Icons.directions_car_rounded,
+      'Property' => Icons.apartment_rounded,
+      _ => Icons.workspaces_rounded,
+    };

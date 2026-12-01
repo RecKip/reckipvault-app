@@ -81,8 +81,7 @@ class _NotesScreenState extends ConsumerState<NotesScreen> {
                     title: list.isEmpty ? 'Write your first note' : 'No matching notes',
                     body: 'Doctor\'s advice, renewal steps, sizes, school details: anything worth keeping.',
                   ),
-                for (final n in shown)
-                  Padding(padding: const EdgeInsets.only(bottom: 10), child: NoteCard(note: n)),
+                if (shown.isNotEmpty) FieldGrid(gap: 10, minColumnWidth: 360, children: [for (final n in shown) NoteCard(note: n)]),
               ]),
             );
           },

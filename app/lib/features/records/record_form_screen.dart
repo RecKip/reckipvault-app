@@ -11,6 +11,7 @@ import 'package:mime/mime.dart';
 
 import '../../core/theme.dart';
 import '../../data/providers.dart';
+import '../../data/repositories.dart';
 import '../../models/models.dart';
 import '../../widgets/common.dart';
 import '../../widgets/date_field.dart';
@@ -21,8 +22,7 @@ const _reminderChoices = [90, 60, 30, 14, 7, 1];
 
 /// Create a record (profileId + categoryId) or edit one (recordId).
 class RecordFormScreen extends ConsumerStatefulWidget {
-  const RecordFormScreen({super.key, this.profileId, this.categoryId, this.recordId, this.presetType})
-      : assert(recordId != null || profileId != null);
+  const RecordFormScreen({super.key, this.profileId, this.categoryId, this.recordId, this.presetType});
 
   final String? profileId;
   final String? categoryId;
@@ -59,7 +59,7 @@ class _RecordFormScreenState extends ConsumerState<RecordFormScreen> {
   void initState() {
     super.initState();
     _categoryId = widget.categoryId;
-    _profileId = widget.profileId;
+    _profileId = (widget.profileId?.isEmpty ?? true) ? null : widget.profileId;
     final t = widget.presetType;
     if (t != null && t.isNotEmpty) {
       _values['document_type'] = t;
@@ -150,6 +150,10 @@ class _RecordFormScreenState extends ConsumerState<RecordFormScreen> {
   }
 
   Future<void> _save(Category cat) async {
+    if (_profileId == null) {
+      showError(context, 'Choose who this record is for.');
+      return;
+    }
     if (!_form.currentState!.validate()) return;
     setState(() => _busy = true);
     final values = VaultRecord.editable(
@@ -235,6 +239,12 @@ class _RecordFormScreenState extends ConsumerState<RecordFormScreen> {
             child: PageBody(
               padding: const EdgeInsets.fromLTRB(18, 8, 18, 40),
               children: [
+                // Who it belongs to: you, family members or a group
+                _OwnerPicker(
+                  selected: _profileId,
+                  onChanged: (id) => setState(() => _profileId = id),
+                ),
+                const SectionLabel('Type of record'),
                 // Category picker as tiles
                 SizedBox(
                   height: 92,
@@ -255,13 +265,15 @@ class _RecordFormScreenState extends ConsumerState<RecordFormScreen> {
                 ),
                 const SectionLabel('Details'),
                 card([
-                  TextFormField(
-                    controller: _title,
-                    textCapitalization: TextCapitalization.sentences,
-                    decoration: InputDecoration(labelText: 'Title', hintText: _titleHint(cat.key)),
-                    validator: (v) => (v == null || v.trim().isEmpty) ? 'Give it a title' : null,
-                  ),
-                  for (final f in cat.fields) _fieldInput(f),
+                  FieldGrid(children: [
+                    TextFormField(
+                      controller: _title,
+                      textCapitalization: TextCapitalization.sentences,
+                      decoration: InputDecoration(labelText: 'Title', hintText: _titleHint(cat.key)),
+                      validator: (v) => (v == null || v.trim().isEmpty) ? 'Give it a title' : null,
+                    ),
+                    for (final f in cat.fields) _fieldInput(f),
+                  ]),
                 ]),
                 SectionLabel('Files', trailing: viewFiles.isEmpty ? null : Text('${viewFiles.length}', style: TextStyle(color: c.muted, fontWeight: FontWeight.w600))),
                 card([
@@ -475,5 +487,66 @@ class _CategoryChoice extends StatelessWidget {
         ),
       ),
     );
+  }
+}
+
+class _OwnerPicker extends ConsumerWidget {
+  const _OwnerPicker({required this.selected, required this.onChanged});
+  final String? selected;
+  final ValueChanged<String> onChanged;
+
+  @override
+  Widget build(BuildContext context, WidgetRef ref) {
+    final c = context.c;
+    final meId = ProfilesRepository.meId;
+    final all = [...(ref.watch(profilesProvider).valueOrNull ?? const <Profile>[])]
+      ..sort((a, b) {
+        int rank(Profile p) => p.id == meId ? 0 : (p.isGroup ? 2 : 1);
+        return rank(a).compareTo(rank(b));
+      });
+    return Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
+      SectionLabel('For',
+          trailing: TextButton(
+            style: TextButton.styleFrom(minimumSize: const Size(0, 28), padding: EdgeInsets.zero),
+            onPressed: () => context.push('/profiles/new'),
+            child: const Text('New person'),
+          )),
+      SizedBox(
+        height: 96,
+        child: ListView(scrollDirection: Axis.horizontal, children: [
+          for (final p in all)
+            Padding(
+              padding: const EdgeInsets.only(right: 8),
+              child: Material(
+                color: p.id == selected ? c.accentSoft : c.surface,
+                shape: RoundedRectangleBorder(
+                  borderRadius: BorderRadius.circular(14),
+                  side: BorderSide(color: p.id == selected ? c.accent : c.line, width: p.id == selected ? 1.5 : 1),
+                ),
+                clipBehavior: Clip.antiAlias,
+                child: InkWell(
+                  onTap: () => onChanged(p.id),
+                  child: SizedBox(
+                    width: 84,
+                    child: Column(mainAxisAlignment: MainAxisAlignment.center, children: [
+                      PersonAvatar(profile: p, radius: 20),
+                      const SizedBox(height: 6),
+                      Padding(
+                        padding: const EdgeInsets.symmetric(horizontal: 4),
+                        child: Text(
+                          p.id == meId ? 'Me' : p.fullName.split(' ').first,
+                          maxLines: 1,
+                          overflow: TextOverflow.ellipsis,
+                          style: TextStyle(fontSize: 12.5, fontWeight: p.id == selected ? FontWeight.w600 : FontWeight.w500),
+                        ),
+                      ),
+                    ]),
+                  ),
+                ),
+              ),
+            ),
+        ]),
+      ),
+    ]);
   }
 }

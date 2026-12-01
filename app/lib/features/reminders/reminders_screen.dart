@@ -9,7 +9,7 @@ import '../../core/theme.dart';
 import '../../widgets/common.dart';
 import '../../widgets/ui.dart';
 
-enum _Filter { all, documents, notes }
+enum _Filter { all, documents, notes, done }
 
 /// One row on the timeline: a document expiry or a note reminder.
 class _Item {
@@ -29,6 +29,21 @@ class RemindersScreen extends ConsumerStatefulWidget {
 
 class _RemindersScreenState extends ConsumerState<RemindersScreen> {
   _Filter _filter = _Filter.all;
+
+  Widget _filterBar() => SingleChildScrollView(
+        scrollDirection: Axis.horizontal,
+        child: SegmentedButton<_Filter>(
+          showSelectedIcon: false,
+          segments: const [
+            ButtonSegment(value: _Filter.all, label: Text('All')),
+            ButtonSegment(value: _Filter.documents, label: Text('Documents')),
+            ButtonSegment(value: _Filter.notes, label: Text('Notes')),
+            ButtonSegment(value: _Filter.done, label: Text('Completed')),
+          ],
+          selected: {_filter},
+          onSelectionChanged: (s) => setState(() => _filter = s.first),
+        ),
+      );
 
   @override
   Widget build(BuildContext context) {
@@ -54,6 +69,7 @@ class _RemindersScreenState extends ConsumerState<RemindersScreen> {
   }
 
   Widget _timeline(BuildContext context, List<VaultRecord> recs, List<Note> nts) {
+    if (_filter == _Filter.done) return _completed(context, nts);
     final items = <_Item>[
       if (_filter != _Filter.notes)
         for (final r in recs)
@@ -89,18 +105,7 @@ class _RemindersScreenState extends ConsumerState<RemindersScreen> {
         children: [
           const PageHeader(title: 'Reminders'),
           const SizedBox(height: 14),
-          SizedBox(
-            width: double.infinity,
-            child: SegmentedButton<_Filter>(
-              segments: const [
-                ButtonSegment(value: _Filter.all, label: Text('All')),
-                ButtonSegment(value: _Filter.documents, label: Text('Documents')),
-                ButtonSegment(value: _Filter.notes, label: Text('Notes')),
-              ],
-              showSelectedIcon: false,
-              selected: {_filter},
-              onSelectionChanged: (s) => setState(() => _filter = s.first),
-            ),
+          _filterBar(),
           ),
           if (items.isEmpty)
             const EmptyState(
@@ -117,6 +122,45 @@ class _RemindersScreenState extends ConsumerState<RemindersScreen> {
             ],
         ],
       ),
+    );
+  }
+}
+
+extension on _RemindersScreenState {
+  Widget _completed(BuildContext context, List<Note> nts) {
+    final done = nts.where((n) => n.remindAt != null && n.isDone).toList()..sort((a, b) => b.remindAt!.compareTo(a.remindAt!));
+    return RefreshIndicator(
+      onRefresh: () async => refreshAll(ref),
+      child: PageBody(children: [
+        const PageHeader(title: 'Reminders'),
+        const SizedBox(height: 14),
+        _filterBar(),
+        if (done.isEmpty)
+          const EmptyState(
+            icon: Icons.task_alt_rounded,
+            title: 'Nothing completed yet',
+            body: 'Reminders you mark done appear here, so you can look back or bring one back.',
+          )
+        else ...[
+          SectionLabel('Completed  ·  ${done.length}'),
+          Group(children: [
+            for (final n in done)
+              AppRow(
+                leading: IconTile(icon: Icons.task_alt_rounded, color: context.c.good),
+                title: n.displayTitle,
+                subtitle: [n.profileName, '${fmtShort(n.remindAt)}, ${DateFormat.jm().format(n.remindAt!)}'].whereType<String>().join('  ·  '),
+                trailing: TextButton(
+                  onPressed: () async {
+                    await ref.read(notesRepoProvider).setDone(n.id, false);
+                    refreshAll(ref);
+                  },
+                  child: const Text('Undo'),
+                ),
+                onTap: () => context.push('/notes/${n.id}'),
+              ),
+          ]),
+        ],
+      ]),
     );
   }
 }

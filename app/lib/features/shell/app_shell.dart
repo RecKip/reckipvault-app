@@ -5,6 +5,7 @@ import 'package:go_router/go_router.dart';
 import '../../core/notifications.dart';
 import '../../core/theme.dart';
 import '../../data/providers.dart';
+import '../../data/repositories.dart';
 
 /// Bottom tabs on phones; a sidebar on tablets and the web.
 class AppShell extends ConsumerStatefulWidget {
@@ -23,6 +24,7 @@ class _Dest {
 
 const _dests = [
   _Dest(Icons.home_outlined, Icons.home_rounded, 'Home'),
+  _Dest(Icons.people_alt_outlined, Icons.people_alt_rounded, 'Profiles'),
   _Dest(Icons.notifications_outlined, Icons.notifications_rounded, 'Reminders'),
   _Dest(Icons.sticky_note_2_outlined, Icons.sticky_note_2_rounded, 'Notes'),
   _Dest(Icons.settings_outlined, Icons.settings_rounded, 'Settings'),
@@ -55,7 +57,7 @@ class _AppShellState extends ConsumerState<AppShell> {
 
     Widget icon(int i, bool selected) {
       final ic = Icon(selected ? _dests[i].selected : _dests[i].icon);
-      return i == 1 && due > 0 ? Badge(label: Text('$due'), backgroundColor: c.bad, child: ic) : ic;
+      return i == 2 && due > 0 ? Badge(label: Text('$due'), backgroundColor: c.bad, child: ic) : ic;
     }
 
     if (MediaQuery.sizeOf(context).width >= 900) {
@@ -84,9 +86,9 @@ class _AppShellState extends ConsumerState<AppShell> {
               ),
               FilledButton.icon(
                 style: FilledButton.styleFrom(minimumSize: const Size(0, 44)),
-                onPressed: () => context.push('/profiles/new'),
-                icon: const Icon(Icons.person_add_alt_1_rounded, size: 20),
-                label: const Text('Add person'),
+                onPressed: () => context.push('/records/new?profile=${ProfilesRepository.meId ?? ''}'),
+                icon: const Icon(Icons.add_rounded, size: 20),
+                label: const Text('Add record'),
               ),
               const SizedBox(height: 16),
               for (var i = 0; i < _dests.length; i++)
@@ -94,7 +96,7 @@ class _AppShellState extends ConsumerState<AppShell> {
                   icon: Icon(i == widget.shell.currentIndex ? _dests[i].selected : _dests[i].icon),
                   label: _dests[i].label,
                   selected: i == widget.shell.currentIndex,
-                  count: i == 1 && due > 0 ? '$due' : null,
+                  count: i == 2 && due > 0 ? '$due' : null,
                   onTap: () => _go(i),
                 ),
               const Spacer(),

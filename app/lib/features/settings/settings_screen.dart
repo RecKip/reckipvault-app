@@ -8,6 +8,9 @@ import '../../core/theme.dart';
 import '../../data/backup.dart';
 import '../../data/local_db.dart';
 import '../../data/providers.dart';
+import '../../data/repositories.dart';
+import '../../models/models.dart';
+import '../../widgets/photo_picker.dart';
 import '../../widgets/common.dart';
 import '../../widgets/ui.dart';
 import '../lock/lock_gate.dart';
@@ -121,11 +124,7 @@ class _SettingsScreenState extends ConsumerState<SettingsScreen> {
               child: Padding(
                 padding: const EdgeInsets.all(16),
                 child: Row(children: [
-                  CircleAvatar(
-                    radius: 30,
-                    backgroundColor: c.accentSoft,
-                    child: Text(s.initials, style: TextStyle(fontFamily: headingFont, fontSize: 21, fontWeight: FontWeight.w700, color: c.accentInk)),
-                  ),
+                  _MeAvatar(radius: 30, fallback: s.initials),
                   const SizedBox(width: 14),
                   Expanded(
                     child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
@@ -144,7 +143,7 @@ class _SettingsScreenState extends ConsumerState<SettingsScreen> {
           ),
           const SizedBox(height: 12),
           Row(children: [
-            Expanded(child: StatTile(value: '${LocalDb.profiles.length}', label: 'people')),
+            Expanded(child: StatTile(value: '${LocalDb.profiles.length}', label: 'profiles')),
             const SizedBox(width: 10),
             Expanded(child: StatTile(value: '${LocalDb.records.length}', label: 'records')),
             const SizedBox(width: 10),
@@ -279,7 +278,25 @@ class _MyProfileScreenState extends ConsumerState<MyProfileScreen> {
 
   Future<void> _save() async {
     await s.setUser(name: _name.text, email: _email.text, phone: _phone.text);
+    final meId = await ProfilesRepository.ensureMe(_name.text);
+    if (_name.text.trim().isNotEmpty) await ProfilesRepository().update(meId, {'full_name': _name.text.trim()});
+    refreshAll(ref);
     if (mounted) context.pop();
+  }
+
+  Future<void> _photo() async {
+    final meId = await ProfilesRepository.ensureMe(s.userName);
+    final me = await ProfilesRepository().get(meId);
+    if (!mounted) return;
+    final choice = await choosePhoto(context, canRemove: me.avatarPath != null);
+    if (choice == null) return;
+    switch (choice) {
+      case PhotoPicked(:final name, :final bytes):
+        await ProfilesRepository().setAvatar(meId, name, bytes);
+      case PhotoRemoved():
+        await ProfilesRepository().removeAvatar(meId);
+    }
+    refreshAll(ref);
   }
 
   @override
@@ -288,13 +305,7 @@ class _MyProfileScreenState extends ConsumerState<MyProfileScreen> {
     return Scaffold(
       appBar: AppBar(title: const Text('Your profile')),
       body: PageBody(padding: const EdgeInsets.fromLTRB(18, 8, 18, 40), children: [
-        Center(
-          child: CircleAvatar(
-            radius: 44,
-            backgroundColor: c.accentSoft,
-            child: Text(s.initials, style: TextStyle(fontFamily: headingFont, fontSize: 30, fontWeight: FontWeight.w700, color: c.accentInk)),
-          ),
-        ),
+        EditableAvatar(onTap: _photo, child: _MeAvatar(radius: 48, fallback: s.initials)),
         const SizedBox(height: 20),
         Container(
           padding: const EdgeInsets.all(16),
@@ -401,6 +412,26 @@ class _ChangePinScreenState extends State<ChangePinScreen> {
           ]),
         ),
       ),
+    );
+  }
+}
+
+/// Your picture (from your own profile), or your initials.
+class _MeAvatar extends ConsumerWidget {
+  const _MeAvatar({required this.radius, required this.fallback});
+  final double radius;
+  final String fallback;
+
+  @override
+  Widget build(BuildContext context, WidgetRef ref) {
+    final c = context.c;
+    final meId = ProfilesRepository.meId;
+    final me = (ref.watch(profilesProvider).valueOrNull ?? const <Profile>[]).where((p) => p.id == meId).firstOrNull;
+    if (me?.avatarPath != null) return PersonAvatar(profile: me!, radius: radius);
+    return CircleAvatar(
+      radius: radius,
+      backgroundColor: c.accentSoft,
+      child: Text(fallback, style: TextStyle(fontFamily: headingFont, fontSize: radius * 0.7, fontWeight: FontWeight.w700, color: c.accentInk)),
     );
   }
 }
