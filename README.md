@@ -59,3 +59,9 @@ flutter test --exclude-tags screenshots   # models, reminders, vCard, storage, b
 - `app/lib/features/` – home, reminders, notes, profiles, records, cards, backup, lock
 - `site/` – landing page and privacy page
 - `supabase/` – server backend for later (not used by the app now)
+
+### Record types
+Settings → Record types (or **Manage** next to "Type of record" on the record form). Drag to reorder, tap to edit the name, icon, colour, what the date means, and the fields (text, long text, number, date, choice list, hidden, phone). Fields can be reordered too. Deleting a type moves its records to "Other", so no data is lost. Deleted built-in types can be restored from the menu. Custom types are included in backups and share files.
+
+### Scan documents
+On Android and iPhone, **Scan document** on a record opens the phone's own scanner (Google ML Kit / Apple VisionKit). It finds the page edges, crops and straightens the page, takes several pages, and saves them as one PDF on the record.
