@@ -8,6 +8,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 import 'package:image_picker/image_picker.dart';
 
+import '../../core/scan.dart';
 import '../../core/theme.dart';
 import '../../data/providers.dart';
 import '../../models/models.dart';
@@ -58,6 +59,15 @@ class _RecordScreenState extends ConsumerState<RecordScreen> {
     final x = await ImagePicker().pickImage(source: ImageSource.camera, imageQuality: 85, maxWidth: 2400);
     if (x == null) return;
     await _upload(r, [(x.name.contains('.') ? x.name : '${x.name}.jpg', await x.readAsBytes())]);
+  }
+
+  Future<void> _scan(VaultRecord r) async {
+    try {
+      final doc = await scanDocument();
+      if (doc != null) await _upload(r, [doc]);
+    } catch (e) {
+      if (mounted) showError(context, 'Couldn\'t scan: $e');
+    }
   }
 
   Future<void> _deleteAttachment(Attachment a) async {
@@ -188,6 +198,12 @@ class _RecordScreenState extends ConsumerState<RecordScreen> {
               const SizedBox(height: 14),
             ],
             Wrap(spacing: 8, runSpacing: 8, children: [
+              if (canScanDocuments)
+                FilledButton.tonalIcon(
+                  onPressed: _uploading ? null : () => _scan(r),
+                  icon: const Icon(Icons.document_scanner_rounded),
+                  label: const Text('Scan document'),
+                ),
               OutlinedButton.icon(
                 onPressed: _uploading ? null : () => _pickFiles(r),
                 icon: const Icon(Icons.attach_file_rounded),

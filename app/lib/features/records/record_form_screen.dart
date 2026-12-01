@@ -9,6 +9,7 @@ import 'package:go_router/go_router.dart';
 import 'package:image_picker/image_picker.dart';
 import 'package:mime/mime.dart';
 
+import '../../core/scan.dart';
 import '../../core/theme.dart';
 import '../../data/providers.dart';
 import '../../data/repositories.dart';
@@ -143,6 +144,15 @@ class _RecordFormScreenState extends ConsumerState<RecordFormScreen> {
     _addPending(name, await x.readAsBytes());
   }
 
+  Future<void> _scan() async {
+    try {
+      final doc = await scanDocument();
+      if (doc != null) _addPending(doc.$1, doc.$2);
+    } catch (e) {
+      if (mounted) showError(context, 'Couldn\'t scan: $e');
+    }
+  }
+
   Future<void> _deleteExisting(Attachment a) async {
     if (!await confirm(context, title: 'Delete this file?', message: a.fileName)) return;
     await ref.read(attachmentsRepoProvider).delete(a);
@@ -244,7 +254,12 @@ class _RecordFormScreenState extends ConsumerState<RecordFormScreen> {
                   selected: _profileId,
                   onChanged: (id) => setState(() => _profileId = id),
                 ),
-                const SectionLabel('Type of record'),
+                SectionLabel('Type of record',
+                    trailing: TextButton(
+                      style: TextButton.styleFrom(minimumSize: const Size(0, 28), padding: EdgeInsets.zero),
+                      onPressed: () => context.push('/settings/categories'),
+                      child: const Text('Manage'),
+                    )),
                 // Category picker as tiles
                 SizedBox(
                   height: 92,
@@ -291,6 +306,12 @@ class _RecordFormScreenState extends ConsumerState<RecordFormScreen> {
                         ),
                     ]),
                   Wrap(spacing: 8, runSpacing: 8, children: [
+                    if (canScanDocuments)
+                      FilledButton.tonalIcon(
+                        onPressed: _scan,
+                        icon: const Icon(Icons.document_scanner_rounded),
+                        label: const Text('Scan document'),
+                      ),
                     OutlinedButton.icon(onPressed: _pickFiles, icon: const Icon(Icons.attach_file_rounded), label: const Text('Add files')),
                     if (!kIsWeb) ...[
                       OutlinedButton.icon(
@@ -306,7 +327,7 @@ class _RecordFormScreenState extends ConsumerState<RecordFormScreen> {
                     ],
                   ]),
                   if (viewFiles.isEmpty)
-                    Text('Photos, PDFs, Word and Excel files. Scan both sides of a card.', style: TextStyle(color: c.muted, fontSize: 13)),
+                    Text('Scan paper documents to PDF, or add photos, PDFs, Word and Excel files.', style: TextStyle(color: c.muted, fontSize: 13)),
                 ]),
                 const SectionLabel('Dates and reminders'),
                 card([

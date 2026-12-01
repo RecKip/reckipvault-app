@@ -189,6 +189,13 @@ class _SettingsScreenState extends ConsumerState<SettingsScreen> {
           const SectionLabel('Preferences'),
           Group(children: [
             AppRow(
+              leading: const IconTile(icon: Icons.category_rounded, size: 34),
+              title: 'Record types',
+              subtitle: 'Create, edit, delete and reorder',
+              chevron: true,
+              onTap: () => context.push('/settings/categories'),
+            ),
+            AppRow(
               leading: const IconTile(icon: Icons.dark_mode_rounded, size: 34),
               title: 'Appearance',
               subtitle: switch (s.themeMode) {

@@ -129,6 +129,7 @@ class Settings extends ChangeNotifier {
     }
     await LocalDb.files.clear();
     await LocalDb.meta.clear();
+    await LocalDb.seedBuiltInCategories();
     notifyListeners();
   }
 }

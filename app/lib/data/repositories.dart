@@ -1,3 +1,4 @@
+import 'dart:convert';
 import 'dart:typed_data';
 
 import 'package:intl/intl.dart';
@@ -6,7 +7,6 @@ import 'package:uuid/uuid.dart';
 
 import '../models/models.dart';
 import 'local_db.dart';
-import 'seed_categories.dart';
 
 const _uuid = Uuid();
 const localOwner = 'local';
@@ -137,9 +137,70 @@ class ProfilesRepository {
 }
 
 class CategoriesRepository {
+  /// The fallback type; it can be edited but not deleted.
+  static const otherId = 'other';
+
   Future<List<Category>> list() async {
-    final cats = seedCategories.map(Category.fromMap).toList()..sort((a, b) => a.sortOrder.compareTo(b.sortOrder));
+    final cats = LocalDb.rows(LocalDb.categories).map(Category.fromMap).toList()
+      ..sort((a, b) => a.sortOrder.compareTo(b.sortOrder));
     return cats;
+  }
+
+  Future<Category> get(String id) async {
+    final m = LocalDb.row(LocalDb.categories, id);
+    if (m == null) throw NotFound('This type');
+    return Category.fromMap(m);
+  }
+
+  /// Number of records using a type.
+  int usage(String id) => LocalDb.rows(LocalDb.records).where((r) => r['category_id'] == id).length;
+
+  Future<Category> create(Map<String, dynamic> values) async {
+    final rows = LocalDb.rows(LocalDb.categories);
+    final maxOrder = rows.fold<int>(0, (m, r) => ((r['sort_order'] as num?)?.toInt() ?? 0) > m ? (r['sort_order'] as num).toInt() : m);
+    final m = {
+      ...values,
+      'id': 'c-${_uuid.v4()}',
+      'key': 'custom',
+      'sort_order': maxOrder + 1,
+      'built_in': false,
+    };
+    await LocalDb.put(LocalDb.categories, m);
+    return Category.fromMap(m);
+  }
+
+  Future<void> update(String id, Map<String, dynamic> values) async {
+    final m = LocalDb.row(LocalDb.categories, id);
+    if (m == null) throw NotFound('This type');
+    await LocalDb.put(LocalDb.categories, {...m, ...values});
+  }
+
+  /// Deletes a type. Records using it move to "Other" (nothing is lost).
+  Future<int> delete(String id) async {
+    if (id == otherId) throw StateError('"Other" can\'t be deleted.');
+    var moved = 0;
+    for (final r in LocalDb.rows(LocalDb.records).where((r) => r['category_id'] == id)) {
+      await LocalDb.put(LocalDb.records, {...r, 'category_id': otherId});
+      moved++;
+    }
+    await LocalDb.categories.delete(id);
+    final deleted = ((jsonDecode(LocalDb.meta.get('deleted_categories') ?? '[]') as List)).cast<String>().toSet()..add(id);
+    await LocalDb.meta.put('deleted_categories', jsonEncode(deleted.toList()));
+    return moved;
+  }
+
+  /// Saves a new order (ids from top to bottom).
+  Future<void> reorder(List<String> ids) async {
+    for (var i = 0; i < ids.length; i++) {
+      final m = LocalDb.row(LocalDb.categories, ids[i]);
+      if (m != null) await LocalDb.put(LocalDb.categories, {...m, 'sort_order': i});
+    }
+  }
+
+  /// Brings back built-in types that were deleted.
+  Future<void> restoreBuiltIns() async {
+    await LocalDb.meta.delete('deleted_categories');
+    await LocalDb.seedBuiltInCategories();
   }
 }
 

@@ -148,6 +148,9 @@ void main() {
   testWidgets('group page', (t) => shoot(t, '/profiles/$groupId', 'group'));
   testWidgets('group form', (t) => shoot(t, '/profiles/$groupId/edit', 'group-form'));
   testWidgets('record wide', (t) => shoot(t, '/records/$recordId', 'record-wide', wide: true));
+  testWidgets('record types', (t) => shoot(t, '/settings/categories', 'categories'));
+  testWidgets('edit record type', (t) => shoot(t, '/settings/categories/bank', 'category-edit'));
+  testWidgets('edit record type wide', (t) => shoot(t, '/settings/categories/bank', 'category-edit-wide', wide: true));
 
   testWidgets('lock screen', (t) async {
     phone(t);

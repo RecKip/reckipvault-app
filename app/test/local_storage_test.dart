@@ -114,4 +114,57 @@ void main() {
     final att = (await AttachmentsRepository().forRecord(recs.single.id)).single;
     expect(await AttachmentsRepository().bytes(att.storagePath), [1, 2]);
   });
+
+  test('record types: built-ins seeded, create, edit, reorder, delete', () async {
+    final cats = CategoriesRepository();
+    final first = await cats.list();
+    expect(first.length, greaterThan(20));
+    expect(first.every((c) => c.builtIn), isTrue);
+
+    final gym = await cats.create({
+      'name': 'Gym',
+      'icon': 'fitness_center',
+      'color': '#0F6E56',
+      'expiry_label': 'Renewal date',
+      'field_schema': [
+        {'key': 'member_no', 'label': 'Member number', 'type': 'secret'},
+        {'key': 'plan', 'label': 'Plan', 'type': 'select', 'options': ['Monthly', 'Yearly']},
+      ],
+    });
+    expect(gym.builtIn, isFalse);
+    expect((await cats.list()).last.id, gym.id, reason: 'new types go to the end');
+    expect(gym.fields.map((f) => f.type), ['secret', 'select']);
+
+    await cats.update(gym.id, {'name': 'Gym & fitness'});
+    expect((await cats.get(gym.id)).name, 'Gym & fitness');
+
+    // Move the new type to the top.
+    final ids = [gym.id, ...first.map((c) => c.id)];
+    await cats.reorder(ids);
+    expect((await cats.list()).map((c) => c.id), ids);
+
+    // Deleting a type keeps its records under "Other".
+    final p = await ProfilesRepository().create(Profile.editable(fullName: 'Sam Morgan'));
+    final r = await RecordsRepository().create(VaultRecord.editable(
+        profileId: p.id, categoryId: gym.id, title: 'City gym', fields: const {'member_no': '991'}));
+    expect(cats.usage(gym.id), 1);
+    expect(await cats.delete(gym.id), 1);
+    expect((await RecordsRepository().get(r.id)).categoryId, CategoriesRepository.otherId);
+    expect(() => cats.delete(CategoriesRepository.otherId), throwsStateError);
+
+    // A deleted built-in stays deleted after the app reopens, until restored.
+    await cats.delete('pet');
+    await LocalDb.seedBuiltInCategories();
+    expect((await cats.list()).any((c) => c.id == 'pet'), isFalse);
+    await cats.restoreBuiltIns();
+    expect((await cats.list()).any((c) => c.id == 'pet'), isTrue);
+  });
+
+  test('custom record types travel in backups', () async {
+    final gym = await CategoriesRepository().create({'name': 'Gym', 'icon': 'fitness_center', 'color': '#0F6E56', 'field_schema': []});
+    final doc = Backup.read(await Backup.export());
+    await CategoriesRepository().delete(gym.id);
+    await Backup.restore(doc, replace: true);
+    expect((await CategoriesRepository().get(gym.id)).name, 'Gym');
+  });
 }

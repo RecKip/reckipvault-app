@@ -5,6 +5,8 @@ import 'package:flutter/foundation.dart';
 import 'package:hive_ce/hive.dart';
 import 'package:path_provider/path_provider.dart';
 
+import 'seed_categories.dart';
+
 /// Everything RecKip keeps lives on this device:
 ///  • Android / iOS: Hive files in the app's private support folder
 ///  • Web: the browser's IndexedDB for this site
@@ -18,6 +20,7 @@ class LocalDb {
   static late Box<String> attachments;
   static late Box<String> notes;
   static late Box<String> cards;
+  static late Box<String> categories;
   static late Box<String> meta;
   static late LazyBox<Uint8List> files;
 
@@ -41,8 +44,21 @@ class LocalDb {
     attachments = await Hive.openBox<String>('attachments');
     notes = await Hive.openBox<String>('notes');
     cards = await Hive.openBox<String>('cards');
+    categories = await Hive.openBox<String>('categories');
     meta = await Hive.openBox<String>('meta');
     files = await Hive.openLazyBox<Uint8List>('files');
+    await seedBuiltInCategories();
+  }
+
+  /// Adds built-in categories that aren't on this device yet (first run, or
+  /// new ones from an app update), skipping any the user deleted.
+  static Future<void> seedBuiltInCategories() async {
+    final deleted = ((jsonDecode(meta.get('deleted_categories') ?? '[]') as List)).cast<String>().toSet();
+    for (final c in seedCategories) {
+      final id = c['id'] as String;
+      if (categories.containsKey(id) || deleted.contains(id)) continue;
+      await categories.put(id, jsonEncode({...c, 'built_in': true}));
+    }
   }
 
   /// Boxes that hold rows (everything except file bytes and meta).
@@ -52,6 +68,7 @@ class LocalDb {
         'attachments': attachments,
         'notes': notes,
         'cards': cards,
+        'categories': categories,
       };
 
   static Map<String, dynamic> decode(String s) => Map<String, dynamic>.from(jsonDecode(s) as Map);

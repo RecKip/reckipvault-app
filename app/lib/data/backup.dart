@@ -83,6 +83,8 @@ class Backup {
     for (final f in files.entries) {
       await LocalDb.files.put(f.key, base64Decode(f.value as String));
     }
+    // Older backups have no record types: make sure the built-in ones exist.
+    await LocalDb.seedBuiltInCategories();
   }
 }
 

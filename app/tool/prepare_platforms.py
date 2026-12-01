@@ -76,7 +76,7 @@ if not gradle.exists():
 def app_gradle(t):
     t = once(t, "isCoreLibraryDesugaringEnabled",
              lambda s: re.sub(r"compileOptions\s*\{", "compileOptions {\n        isCoreLibraryDesugaringEnabled = true", s, count=1))
-    t = re.sub(r"minSdk\s*=\s*flutter\.minSdkVersion", "minSdk = maxOf(flutter.minSdkVersion, 23)", t)
+    t = re.sub(r"minSdk\s*=\s*flutter\.minSdkVersion", "minSdk = maxOf(flutter.minSdkVersion, 24)", t)
     signing = """    signingConfigs {
         // Test key committed to the repo so every build installs over the last one.
         // Use your own private upload key for the Play Store.

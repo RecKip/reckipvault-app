@@ -118,6 +118,13 @@ class FieldDef {
 
   bool get isSecret => type == 'secret';
 
+  Map<String, dynamic> toMap() => {
+        'key': key,
+        'label': label,
+        'type': type,
+        if (options.isNotEmpty) 'options': options,
+      };
+
   factory FieldDef.fromMap(Map<String, dynamic> m) => FieldDef(
         key: m['key'] as String,
         label: m['label'] as String,
@@ -137,6 +144,19 @@ class Category {
 
   /// What the record's main date means here: "Card expiry", "Next due date"…
   final String expiryLabel;
+  final bool builtIn;
+
+  Map<String, dynamic> toMap() => {
+        'id': id,
+        'key': key,
+        'name': name,
+        'icon': icon,
+        'color': color,
+        'sort_order': sortOrder,
+        'expiry_label': expiryLabel,
+        'built_in': builtIn,
+        'field_schema': [for (final f in fields) f.toMap()],
+      };
 
   /// Short verb for lists and alerts: "Due", "Renews", "Expires".
   String get dateVerb {
@@ -156,6 +176,7 @@ class Category {
     required this.fields,
     required this.sortOrder,
     this.expiryLabel = 'Expiry date',
+    this.builtIn = false,
   });
 
   factory Category.fromMap(Map<String, dynamic> m) => Category(
@@ -166,6 +187,7 @@ class Category {
         color: m['color'] as String,
         sortOrder: (m['sort_order'] as num).toInt(),
         expiryLabel: (m['expiry_label'] as String?) ?? 'Expiry date',
+        builtIn: (m['built_in'] as bool?) ?? false,
         fields: ((m['field_schema'] as List?) ?? const [])
             .map((e) => FieldDef.fromMap(Map<String, dynamic>.from(e as Map)))
             .toList(),

@@ -6,7 +6,6 @@ import 'package:cryptography/cryptography.dart';
 
 import '../models/models.dart';
 import 'local_db.dart';
-import 'seed_categories.dart';
 
 /// What the person sharing chose to include.
 class ShareOptions {
@@ -56,7 +55,7 @@ class ProfileShare {
   static const _iterations = 210000;
 
   static Set<String> _secretKeys(String categoryId) {
-    final cat = seedCategories.where((c) => c['id'] == categoryId).firstOrNull;
+    final cat = LocalDb.row(LocalDb.categories, categoryId);
     final fields = (cat?['field_schema'] as List?) ?? const [];
     return {for (final f in fields) if ((f as Map)['type'] == 'secret') f['key'] as String};
   }
@@ -112,7 +111,9 @@ class ProfileShare {
 
     final notes = o.notes ? LocalDb.rows(LocalDb.notes).where((n) => n['profile_id'] == profileId).toList() : const <Map<String, dynamic>>[];
 
+    final usedCats = {for (final r in records) r['category_id'] as String};
     final doc = {
+      'categories': [for (final id in usedCats) if (LocalDb.row(LocalDb.categories, id) != null) LocalDb.row(LocalDb.categories, id)],
       'format': format,
       'version': 1,
       'shared_by': sharedBy,
@@ -218,6 +219,13 @@ class ProfileShare {
       final np = spath(path);
       await LocalDb.files.put(np, base64Decode(files[path] as String));
       return np;
+    }
+
+    // Types the sender made themselves: add any this device doesn't have.
+    for (final c in ((doc['categories'] as List?) ?? const []).cast<Map>()) {
+      if (!LocalDb.categories.containsKey(c['id'])) {
+        await LocalDb.put(LocalDb.categories, {...Map<String, dynamic>.from(c), 'sort_order': 900});
+      }
     }
 
     final now = LocalDb.now();
