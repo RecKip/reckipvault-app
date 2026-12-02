@@ -3,6 +3,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 
+import '../sharing/sharing_screen.dart';
 import '../../core/file_actions.dart';
 import '../../core/settings.dart';
 import '../../core/theme.dart';
@@ -83,12 +84,17 @@ class _ShareProfileScreenState extends ConsumerState<ShareProfileScreen> {
             Expanded(
               child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
                 Text(p.fullName, style: Theme.of(context).textTheme.titleLarge),
-                Text('Makes a file you can send on WhatsApp, email or AirDrop. They import it into their RecKip.',
+                Text('Share live with another RecKip user, or send a one-time file.',
                     style: TextStyle(color: c.muted, fontSize: 13)),
               ]),
             ),
           ]),
-          const SectionLabel('What to include'),
+          const SectionLabel('Share with a RecKip user'),
+          LiveShareSection(profileId: p.id),
+          const SectionLabel('Or send a one-time file'),
+          Text('Makes a file you can send on WhatsApp, email or AirDrop. They import it into their RecKip; it doesn\'t update later.',
+              style: TextStyle(color: c.muted, fontSize: 13)),
+          const SectionLabel('What to include in the file'),
           Group(children: [
             toggle(Icons.badge_rounded, 'Profile details', 'Date of birth, blood group, emergency contact', o.details, (v) => o.details = v),
             toggle(Icons.lock_open_rounded, 'Sensitive details', 'Numbers, passwords and PINs, sensitive notes', o.sensitive, (v) => o.sensitive = v, warn: true),

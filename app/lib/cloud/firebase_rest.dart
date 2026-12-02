@@ -37,6 +37,12 @@ abstract class CloudApi {
   Future<Map<String, dynamic>?> getDoc(String path);
   Future<void> setDoc(String path, Map<String, dynamic> fields);
   Future<void> deleteDoc(String path);
+
+  /// Creates `collection/id` only if it doesn't exist yet. False if taken.
+  Future<bool> createDoc(String collection, String id, Map<String, dynamic> fields);
+
+  /// Documents in [collection] whose array [field] contains [value]: (id, fields).
+  Future<List<(String, Map<String, dynamic>)>> whereArrayContains(String collection, String field, String value);
 }
 
 /// Firebase Authentication and Firestore over their REST APIs, so the same
@@ -170,6 +176,7 @@ class FirebaseRest implements CloudApi {
       return switch (method) {
         'GET' => await _http.get(uri, headers: headers),
         'DELETE' => await _http.delete(uri, headers: headers),
+        'POST' => await _http.post(uri, headers: headers, body: jsonEncode(body)),
         _ => await _http.patch(uri, headers: headers, body: jsonEncode(body)),
       };
     } catch (_) {
@@ -216,8 +223,62 @@ class FirebaseRest implements CloudApi {
     if (r.statusCode >= 400 && r.statusCode != 404) throw _dbError(r);
   }
 
+  @override
+  Future<bool> createDoc(String collection, String id, Map<String, dynamic> fields) async {
+    final r = await _send('POST', '$collection?documentId=${Uri.encodeQueryComponent(id)}', {
+      'fields': {for (final f in fields.entries) f.key: _encode(f.value)},
+    });
+    if (r.statusCode == 409) return false;
+    if (r.statusCode >= 400) throw _dbError(r);
+    return true;
+  }
+
+  @override
+  Future<List<(String, Map<String, dynamic>)>> whereArrayContains(String collection, String field, String value) async {
+    final t = await _token();
+    final http.Response r;
+    try {
+      r = await _http.post(Uri.parse('$_docs:runQuery'),
+          headers: {'Authorization': 'Bearer $t', 'Content-Type': 'application/json'},
+          body: jsonEncode({
+            'structuredQuery': {
+              'from': [
+                {'collectionId': collection}
+              ],
+              'where': {
+                'fieldFilter': {
+                  'field': {'fieldPath': field},
+                  'op': 'ARRAY_CONTAINS',
+                  'value': {'stringValue': value},
+                },
+              },
+            },
+          }));
+    } catch (_) {
+      throw CloudError("Can't reach the cloud. Check your internet connection.", code: 'offline');
+    }
+    if (r.statusCode >= 400) throw _dbError(r);
+    final out = <(String, Map<String, dynamic>)>[];
+    for (final item in (jsonDecode(r.body) as List).cast<Map>()) {
+      final doc = item['document'] as Map?;
+      if (doc == null) continue;
+      final name = '${doc['name']}';
+      final fields = Map<String, dynamic>.from((doc['fields'] as Map?) ?? const {});
+      out.add((name.split('/').last, {for (final f in fields.entries) f.key: _decode(f.value as Map)}));
+    }
+    return out;
+  }
+
   static Map<String, dynamic> _encode(Object? v) => switch (v) {
         null => {'nullValue': null},
+        List l => {
+            'arrayValue': {'values': [for (final x in l) _encode(x)]}
+          },
+        Map m => {
+            'mapValue': {
+              'fields': {for (final e in m.entries) '${e.key}': _encode(e.value)}
+            }
+          },
         bool b => {'booleanValue': b},
         int i => {'integerValue': '$i'},
         double d => {'doubleValue': d},
@@ -229,6 +290,13 @@ class FirebaseRest implements CloudApi {
     if (v.containsKey('integerValue')) return int.parse('${v['integerValue']}');
     if (v.containsKey('booleanValue')) return v['booleanValue'];
     if (v.containsKey('doubleValue')) return (v['doubleValue'] as num).toDouble();
+    if (v.containsKey('arrayValue')) {
+      return [for (final x in (((v['arrayValue'] as Map)['values'] as List?) ?? const [])) _decode(x as Map)];
+    }
+    if (v.containsKey('mapValue')) {
+      final f = Map<String, dynamic>.from(((v['mapValue'] as Map)['fields'] as Map?) ?? const {});
+      return {for (final e in f.entries) e.key: _decode(e.value as Map)};
+    }
     return null;
   }
 }

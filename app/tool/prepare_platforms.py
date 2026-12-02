@@ -63,10 +63,63 @@ def manifest(t):
 
 edit("android/app/src/main/AndroidManifest.xml", manifest)
 
+# MainActivity: FlutterFragmentActivity (needed by local_auth) plus a small
+# fingerprint channel that asks Android for a *strong* biometric. With "any
+# biometric", phones with face unlock often show only face; this offers the
+# fingerprint sensor (and Class 3 face, e.g. Pixel).
+MAIN_ACTIVITY = """package {pkg}
+
+import androidx.biometric.BiometricManager
+import androidx.biometric.BiometricManager.Authenticators.BIOMETRIC_STRONG
+import androidx.biometric.BiometricPrompt
+import androidx.core.content.ContextCompat
+import io.flutter.embedding.android.FlutterFragmentActivity
+import io.flutter.embedding.engine.FlutterEngine
+import io.flutter.plugin.common.MethodChannel
+
+class MainActivity : FlutterFragmentActivity() {{
+    override fun configureFlutterEngine(flutterEngine: FlutterEngine) {{
+        super.configureFlutterEngine(flutterEngine)
+        MethodChannel(flutterEngine.dartExecutor.binaryMessenger, "reckip/fingerprint").setMethodCallHandler {{ call, result ->
+            when (call.method) {{
+                "available" -> result.success(
+                    BiometricManager.from(this).canAuthenticate(BIOMETRIC_STRONG) == BiometricManager.BIOMETRIC_SUCCESS
+                )
+                "authenticate" -> {{
+                    var done = false
+                    val prompt = BiometricPrompt(this, ContextCompat.getMainExecutor(this),
+                        object : BiometricPrompt.AuthenticationCallback() {{
+                            override fun onAuthenticationSucceeded(r: BiometricPrompt.AuthenticationResult) {{
+                                if (!done) {{ done = true; result.success(true) }}
+                            }}
+                            override fun onAuthenticationError(code: Int, msg: CharSequence) {{
+                                if (!done) {{ done = true; result.success(false) }}
+                            }}
+                        }})
+                    val info = BiometricPrompt.PromptInfo.Builder()
+                        .setTitle(call.argument<String>("title") ?: "Unlock")
+                        .setNegativeButtonText(call.argument<String>("cancel") ?: "Use PIN")
+                        .setAllowedAuthenticators(BIOMETRIC_STRONG)
+                        .build()
+                    prompt.authenticate(info)
+                }}
+                else -> result.notImplemented()
+            }}
+        }}
+    }}
+}}
+"""
+
 for kt in glob.glob(str(ROOT / "android/app/src/main/kotlin/**/MainActivity.kt"), recursive=True):
     rel = str(pathlib.Path(kt).relative_to(ROOT))
-    edit(rel, lambda t: t.replace("io.flutter.embedding.android.FlutterActivity", "io.flutter.embedding.android.FlutterFragmentActivity")
-         .replace(": FlutterActivity()", ": FlutterFragmentActivity()"))
+
+    def main_activity(t):
+        if "reckip/fingerprint" in t:
+            return t
+        pkg = re.search(r"^package\s+([\w.]+)", t, re.M).group(1)
+        return MAIN_ACTIVITY.format(pkg=pkg)
+
+    edit(rel, main_activity)
 
 gradle = ROOT / "android/app/build.gradle.kts"
 if not gradle.exists():
@@ -93,7 +146,7 @@ def app_gradle(t):
     t = once(t, 'create("test")', lambda s: re.sub(r"(\n\s*buildTypes\s*\{)", "\n" + signing.rstrip("\n") + r"\1", s, count=1))
     t = t.replace('signingConfig = signingConfigs.getByName("debug")', 'signingConfig = signingConfigs.getByName("test")')
     t = once(t, "desugar_jdk_libs",
-             lambda s: s.rstrip() + '\n\ndependencies {\n    coreLibraryDesugaring("com.android.tools:desugar_jdk_libs:2.1.4")\n}\n')
+             lambda s: s.rstrip() + '\n\ndependencies {\n    coreLibraryDesugaring("com.android.tools:desugar_jdk_libs:2.1.4")\n    implementation("androidx.biometric:biometric:1.1.0")\n    implementation("androidx.core:core:1.13.1")\n}\n')
     return t
 
 

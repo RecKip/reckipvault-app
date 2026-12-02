@@ -2,6 +2,8 @@ import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 
+import '../../cloud/share_sync.dart';
+import '../sharing/sharing_screen.dart';
 import '../../data/providers.dart';
 import '../../models/models.dart';
 import '../../core/theme.dart';
@@ -73,22 +75,25 @@ class _ProfileScreenState extends ConsumerState<ProfileScreen> {
     final profile = ref.watch(profileProvider(widget.profileId));
     final records = ref.watch(recordsForProfileProvider(widget.profileId));
     final catById = ref.watch(categoryByIdProvider);
+    final sharedIn = ShareSync.roleFor(widget.profileId);
+    final viewOnly = sharedIn == 'view';
 
     return Scaffold(
       appBar: AppBar(
         actions: [
-          if (profile.hasValue && !profile.value!.isShared)
+          if (profile.hasValue && !profile.value!.isShared && sharedIn == null)
             IconButton(
               tooltip: 'Share profile',
               icon: const Icon(Icons.ios_share_rounded),
               onPressed: () => openShare(context, widget.profileId),
             ),
+          if (!viewOnly)
           IconButton(
             tooltip: 'Edit',
             icon: const Icon(Icons.edit_outlined),
             onPressed: () => context.push('/profiles/${widget.profileId}/edit'),
           ),
-          if (profile.hasValue)
+          if (profile.hasValue && sharedIn == null)
             IconButton(
               tooltip: 'Delete',
               icon: const Icon(Icons.delete_outline),
@@ -96,11 +101,13 @@ class _ProfileScreenState extends ConsumerState<ProfileScreen> {
             ),
         ],
       ),
-      floatingActionButton: FloatingActionButton.extended(
-        onPressed: _addRecord,
-        icon: const Icon(Icons.add),
-        label: const Text('Add record'),
-      ),
+      floatingActionButton: viewOnly
+          ? null
+          : FloatingActionButton.extended(
+              onPressed: _addRecord,
+              icon: const Icon(Icons.add),
+              label: const Text('Add record'),
+            ),
       body: AsyncView<Profile>(
         value: profile,
         onRetry: () => ref.invalidate(profileProvider(widget.profileId)),
@@ -110,6 +117,7 @@ class _ProfileScreenState extends ConsumerState<ProfileScreen> {
             padding: const EdgeInsets.fromLTRB(18, 0, 18, 110),
             children: [
               if (p.isShared) ...[const SizedBox(height: 4), SharedBanner(profile: p), const SizedBox(height: 14)],
+              if (sharedIn != null) ...[const SizedBox(height: 4), LiveSharedBanner(profileId: p.id), const SizedBox(height: 14)],
               _Header(profile: p),
               const SectionLabel('Records'),
               AsyncView<List<VaultRecord>>(

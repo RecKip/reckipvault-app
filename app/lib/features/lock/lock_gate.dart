@@ -2,6 +2,7 @@ import 'dart:async';
 
 import 'package:flutter/foundation.dart';
 import 'package:flutter/material.dart';
+import 'package:flutter/services.dart';
 import 'package:local_auth/local_auth.dart';
 
 import '../../cloud/cloud_sync.dart';
@@ -25,7 +26,20 @@ Future<bool> biometricAvailable() async {
   }
 }
 
+const _fingerprint = MethodChannel('reckip/fingerprint');
+
 Future<bool> biometricUnlock(String reason) async {
+  // Android: ask for a strong biometric (the fingerprint sensor) when one is
+  // set up; "any biometric" lets many phones offer only face unlock.
+  if (!kIsWeb && defaultTargetPlatform == TargetPlatform.android) {
+    try {
+      if (await _fingerprint.invokeMethod<bool>('available') == true) {
+        return await _fingerprint.invokeMethod<bool>('authenticate', {'title': reason, 'cancel': 'Use PIN'}) ?? false;
+      }
+    } catch (_) {
+      // fall back to local_auth below
+    }
+  }
   try {
     return await LocalAuthentication().authenticate(
       localizedReason: reason,

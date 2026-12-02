@@ -9,6 +9,7 @@ import 'package:go_router/go_router.dart';
 import 'package:image_picker/image_picker.dart';
 import 'package:mime/mime.dart';
 
+import '../../cloud/share_sync.dart';
 import '../../core/scan.dart';
 import '../../core/theme.dart';
 import '../../data/providers.dart';
@@ -523,8 +524,10 @@ class _OwnerPicker extends ConsumerWidget {
   Widget build(BuildContext context, WidgetRef ref) {
     final c = context.c;
     final meId = ProfilesRepository.meId;
-    final all = [...(ref.watch(profilesProvider).valueOrNull ?? const <Profile>[])]
-      ..sort((a, b) {
+    final all = [
+      for (final p in ref.watch(profilesProvider).valueOrNull ?? const <Profile>[])
+        if (!ShareSync.isViewOnly(p.id)) p, // view-only shared profiles can't take new records
+    ]..sort((a, b) {
         int rank(Profile p) => p.id == meId ? 0 : (p.isGroup ? 2 : 1);
         return rank(a).compareTo(rank(b));
       });

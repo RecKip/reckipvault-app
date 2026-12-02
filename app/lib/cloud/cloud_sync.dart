@@ -14,6 +14,7 @@ import 'drive_api.dart';
 import 'firebase_rest.dart';
 import 'google_auth.dart';
 import 'merge.dart';
+import 'share_sync.dart';
 
 enum CloudStatus { notConfigured, signedOut, needsPin, needsDrive, syncing, synced, error }
 
@@ -66,6 +67,13 @@ class CloudSync extends ChangeNotifier with WidgetsBindingObserver {
 
   /// Files over [maxFileBytes] stay on this device (and in backup files).
   int skippedFiles = 0;
+
+  /// Live shares you own or that were shared with you (after the last sync).
+  List<ShareInfo> shares = const [];
+  String? shareError;
+
+  /// Your RecKip username (people share profiles with you by it).
+  String? get username => _m('username');
 
   /// Bumped after changes from the cloud are applied here, so screens reload.
   final applied = ValueNotifier<int>(0);
@@ -279,7 +287,10 @@ class CloudSync extends ChangeNotifier with WidgetsBindingObserver {
   }
 
   Future<void> _forgetKeys() async {
-    for (final k in ['cloud_user', 'cloud_key', 'cloud_salt', 'cloud_wrapped', 'sync_state', 'drive_account', 'drive_ids']) {
+    for (final k in [
+      'cloud_user', 'cloud_key', 'cloud_salt', 'cloud_wrapped', 'sync_state', 'drive_account', 'drive_ids', //
+      'username', 'share_pub', 'share_priv', 'shares_hidden',
+    ]) {
       await LocalDb.meta.delete(k);
     }
   }
@@ -302,6 +313,8 @@ class CloudSync extends ChangeNotifier with WidgetsBindingObserver {
     remoteExists = false;
     pinChangedElsewhere = false;
     driveAccountHint = null;
+    shares = const [];
+    shareError = null;
     lastSync = null;
     _set(configured ? CloudStatus.signedOut : CloudStatus.notConfigured);
   }
@@ -353,6 +366,8 @@ class CloudSync extends ChangeNotifier with WidgetsBindingObserver {
         remotePinLength = (head['pinLength'] as int?) ?? remotePinLength;
       }
 
+      final keysMissing = await _ensureShareKeys(head);
+
       Snapshot merged;
       Map<String, int> remoteFiles;
       Snapshot? remote;
@@ -382,7 +397,7 @@ class CloudSync extends ChangeNotifier with WidgetsBindingObserver {
 
       final changedHere = await _apply(local, merged, remoteFiles);
       final fp = merged.fingerprint();
-      final push = head == null || legacy || (remote != null ? !remote.fingerprint().sameAs(fp) : !base.sameAs(fp));
+      final push = head == null || legacy || keysMissing || (remote != null ? !remote.fingerprint().sameAs(fp) : !base.sameAs(fp));
       var gen = '${head?['gen'] ?? ''}';
       if (push) gen = await _upload(merged, head, remoteFiles);
 
@@ -393,6 +408,7 @@ class CloudSync extends ChangeNotifier with WidgetsBindingObserver {
         await _saveUser(refreshed);
       }
       lastSync = DateTime.now();
+      await _syncShares();
       if (changedHere) {
         applied.value++;
         Settings.instance.reload();
@@ -443,9 +459,16 @@ class CloudSync extends ChangeNotifier with WidgetsBindingObserver {
       }
     }
     if (sizesChanged) await LocalDb.meta.put('sync_sizes', jsonEncode(sizes));
+    // Profiles shared with you sync through the share, not your Drive.
+    final shared = ShareSync.sharedInRows();
+    files.removeWhere((k, _) => shared.files.contains(k));
     return Snapshot(
       tables: {
-        for (final t in LocalDb.tables.entries) t.key: {for (final r in LocalDb.rows(t.value)) r['id'] as String: r},
+        for (final t in LocalDb.tables.entries)
+          t.key: {
+            for (final r in LocalDb.rows(t.value))
+              if (!shared.rowIds.contains(r['id'])) r['id'] as String: r,
+          },
       },
       settings: {
         for (final k in syncedSettings)
@@ -516,6 +539,106 @@ class CloudSync extends ChangeNotifier with WidgetsBindingObserver {
     return changed;
   }
 
+  // ------------------------------------------------------------ sharing
+  /// Makes sure this account has a key pair for sharing. Uses the one in the
+  /// cloud if another device made it. True when the cloud doesn't have it yet.
+  Future<bool> _ensureShareKeys(Map<String, dynamic>? head) async {
+    if (head?['username'] != null && _m('username') == null) await LocalDb.meta.put('username', '${head!['username']}');
+    if (head?['sharePub'] != null && head?['sharePriv'] != null) {
+      if (_m('share_pub') != head!['sharePub']) {
+        try {
+          final priv = await CloudCrypto.open(_key!, '${head['sharePriv']}');
+          await LocalDb.meta.put('share_pub', '${head['sharePub']}');
+          await LocalDb.meta.put('share_priv', base64Encode(priv));
+        } catch (_) {}
+      }
+      return false;
+    }
+    if (_m('share_pub') == null) {
+      final (pub, priv) = await CloudCrypto.newShareKeys();
+      await LocalDb.meta.put('share_pub', base64Encode(pub));
+      await LocalDb.meta.put('share_priv', base64Encode(priv));
+    }
+    return true;
+  }
+
+  ShareSync? get _shareSync {
+    final pub = _m('share_pub'), priv = _m('share_priv');
+    if (!connected || pub == null || priv == null) return null;
+    return ShareSync(
+      api: api,
+      uid: user!.uid,
+      privateKey: base64Decode(priv),
+      publicKey: base64Decode(pub),
+      username: username,
+      onApplied: () => applied.value++,
+    );
+  }
+
+  Future<void> _syncShares() async {
+    final ss = _shareSync;
+    if (ss == null) return;
+    _applying = true;
+    try {
+      shares = await ss.syncAll();
+      shareError = null;
+    } on CloudError catch (e) {
+      shareError = e.message;
+    } catch (e) {
+      shareError = 'Sharing: $e';
+    } finally {
+      await Future<void>.delayed(Duration.zero);
+      _applying = false;
+    }
+  }
+
+  ShareSync _requireShares() {
+    final ss = _shareSync;
+    if (ss == null) throw CloudError('Turn on sync first (Settings → Account and sync).');
+    return ss;
+  }
+
+  /// Claims a username so people can share profiles with you.
+  Future<void> claimUsername(String name) async {
+    final err = ShareSync.checkName(name);
+    if (err != null) throw CloudError(err);
+    final n = ShareSync.normalize(name);
+    if (username != null) throw CloudError('You already have the username @$username.');
+    await _queue(() async {
+      final pub = _m('share_pub');
+      if (pub == null) throw CloudError('Sync once first, then choose a username.');
+      if (!await api.createDoc('usernames', n, {'uid': user!.uid, 'pub': pub})) {
+        throw CloudError('@$n is taken. Try another.');
+      }
+      await LocalDb.meta.put('username', n);
+      final head = await api.getDoc(_root);
+      if (head != null) await api.setDoc(_root, {...head, 'username': n});
+    });
+    notifyListeners();
+  }
+
+  Future<void> shareProfile(String profileId, String toUsername, {required bool canEdit, bool hideSensitive = false}) =>
+      _shareAction((ss) => ss.share(profileId, toUsername, canEdit: canEdit, hideSensitive: hideSensitive));
+
+  Future<void> setShareRole(ShareInfo s, {required bool canEdit}) => _shareAction((ss) => ss.setRole(s, canEdit: canEdit));
+  Future<void> stopSharing(ShareInfo s) => _shareAction((ss) => ss.stop(s));
+  Future<void> leaveShare(ShareInfo s) => _shareAction((ss) => ss.leave(s));
+
+  Future<void> _shareAction(Future<void> Function(ShareSync) job) async {
+    final ss = _requireShares();
+    await _queue(() async {
+      await job(ss);
+      await _syncShares();
+    });
+    notifyListeners();
+  }
+
+  /// Refreshes the share list (Sharing screen).
+  Future<void> refreshShares() async {
+    await _queue(_syncShares);
+    notifyListeners();
+  }
+
   // ------------------------------------------------------------ cloud I/O
   static String _fileId(String key) => sha256.convert(utf8.encode(key)).toString().substring(0, 32);
   static String _fileName(String key) => 'reckip-file-${_fileId(key)}.bin';
@@ -579,7 +702,12 @@ class CloudSync extends ChangeNotifier with WidgetsBindingObserver {
       await CloudCrypto.sealBytes(_key!, utf8.encode(jsonEncode(merged.toJson()))),
     );
     // 3. point the account at it (keeping the account's current PIN wrap)
+    final priv = _m('share_priv');
     await api.setDoc(_root, {
+      ...?head,
+      if (username != null) 'username': username,
+      if (_m('share_pub') != null) 'sharePub': _m('share_pub'),
+      if (priv != null) 'sharePriv': await CloudCrypto.seal(_key!, base64Decode(priv)),
       'v': 2,
       'storage': 'drive',
       'gen': gen,

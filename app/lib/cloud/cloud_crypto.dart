@@ -49,6 +49,27 @@ class CloudCrypto {
     return Uint8List.fromList(await _aes.decrypt(box, secretKey: key));
   }
 
+  // ---------------------------------------------------------------- sharing
+  static final _x25519 = X25519();
+
+  /// A new key pair for receiving shares: (public, private) raw bytes.
+  static Future<(List<int>, List<int>)> newShareKeys() async {
+    final kp = await _x25519.newKeyPair();
+    return ((await kp.extractPublicKey()).bytes, await kp.extractPrivateKeyBytes());
+  }
+
+  /// The key two people derive for one share: X25519 between my private key
+  /// and their public key, then HKDF-SHA256 bound to the share id.
+  static Future<SecretKey> shareWrapKey(List<int> myPrivate, List<int> theirPublic, String shareId) async {
+    final kp = await _x25519.newKeyPairFromSeed(myPrivate);
+    final shared = await _x25519.sharedSecretKey(
+      keyPair: kp,
+      remotePublicKey: SimplePublicKey(theirPublic, type: KeyPairType.x25519),
+    );
+    return Hkdf(hmac: Hmac.sha256(), outputLength: 32)
+        .deriveKey(secretKey: shared, nonce: utf8.encode(shareId), info: utf8.encode('reckip-share-v1'));
+  }
+
   /// Encrypts [dataKey] with the PIN. Returns (salt, wrapped).
   static Future<(String, String)> wrap(SecretKey dataKey, String pin) async {
     final salt = randomBytes(16);

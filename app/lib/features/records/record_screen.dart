@@ -8,6 +8,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 import 'package:image_picker/image_picker.dart';
 
+import '../../cloud/share_sync.dart';
 import '../../core/scan.dart';
 import '../../core/theme.dart';
 import '../../data/providers.dart';
@@ -96,15 +97,17 @@ class _RecordScreenState extends ConsumerState<RecordScreen> {
   @override
   Widget build(BuildContext context) {
     final record = ref.watch(recordProvider(widget.recordId));
+    final viewOnly = record.hasValue && ShareSync.isViewOnly(record.value!.profileId);
     return Scaffold(
       appBar: AppBar(
         actions: [
+          if (!viewOnly)
           IconButton(
             tooltip: 'Edit',
             icon: const Icon(Icons.edit_rounded),
             onPressed: () => context.push('/records/${widget.recordId}/edit'),
           ),
-          if (record.hasValue)
+          if (record.hasValue && !viewOnly)
             IconButton(tooltip: 'Delete', icon: const Icon(Icons.delete_outline_rounded), onPressed: () => _deleteRecord(record.value!)),
           const SizedBox(width: 6),
         ],
@@ -192,11 +195,12 @@ class _RecordScreenState extends ConsumerState<RecordScreen> {
                   FileThumb(
                     file: files[i],
                     onTap: () => openViewer(context, files, i),
-                    onRemove: () => _deleteAttachment(attachments[i]),
+                    onRemove: ShareSync.isViewOnly(r.profileId) ? null : () => _deleteAttachment(attachments[i]),
                   ),
               ]),
               const SizedBox(height: 14),
             ],
+            if (!ShareSync.isViewOnly(r.profileId))
             Wrap(spacing: 8, runSpacing: 8, children: [
               if (canScanDocuments)
                 FilledButton.tonalIcon(

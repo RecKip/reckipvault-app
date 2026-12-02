@@ -246,6 +246,13 @@ class _SettingsScreenState extends ConsumerState<SettingsScreen> {
               },
             ),
             AppRow(
+              leading: const IconTile(icon: Icons.group_rounded, size: 34),
+              title: 'Sharing',
+              subtitle: 'Profiles you share, and profiles shared with you',
+              chevron: true,
+              onTap: () => context.push('/settings/sharing'),
+            ),
+            AppRow(
               leading: IconTile(
                 icon: Icons.cloud_upload_rounded,
                 size: 34,

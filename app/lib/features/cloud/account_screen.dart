@@ -1,5 +1,6 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:go_router/go_router.dart';
 
 import '../../cloud/cloud_sync.dart';
 import '../../cloud/drive_backups.dart';
@@ -499,6 +500,56 @@ class _ConnectedState extends ConsumerState<_Connected> {
     }
   }
 
+  Future<void> _chooseUsername() async {
+    final ctrl = TextEditingController();
+    String? error;
+    var busy = false;
+    await showDialog<void>(
+      context: context,
+      builder: (c) => StatefulBuilder(
+        builder: (c, setD) => AlertDialog(
+          title: const Text('Choose your username'),
+          content: SizedBox(
+            width: 360,
+            child: Column(mainAxisSize: MainAxisSize.min, crossAxisAlignment: CrossAxisAlignment.stretch, children: [
+              Text('People type it to share a profile with you. It can\'t be changed later.', style: TextStyle(color: c.c.muted)),
+              const SizedBox(height: 14),
+              TextField(
+                controller: ctrl,
+                autofocus: true,
+                autocorrect: false,
+                decoration: InputDecoration(labelText: 'Username', prefixText: '@', errorText: error, helperText: 'Letters, numbers, dots and underscores'),
+              ),
+            ]),
+          ),
+          actions: [
+            TextButton(onPressed: busy ? null : () => Navigator.pop(c), child: const Text('Cancel')),
+            FilledButton(
+              onPressed: busy
+                  ? null
+                  : () async {
+                      setD(() {
+                        busy = true;
+                        error = null;
+                      });
+                      try {
+                        await CloudSync.instance.claimUsername(ctrl.text);
+                        if (c.mounted) Navigator.pop(c);
+                      } on CloudError catch (e) {
+                        setD(() => error = e.message);
+                      } finally {
+                        if (c.mounted) setD(() => busy = false);
+                      }
+                    },
+              child: const Text('Save'),
+            ),
+          ],
+        ),
+      ),
+    );
+    ctrl.dispose();
+  }
+
   Future<void> _deleteCloud() async {
     final ok = await confirm(
       context,
@@ -541,6 +592,22 @@ class _ConnectedState extends ConsumerState<_Connected> {
           leading: const IconTile(icon: Icons.add_to_drive_rounded, size: 34),
           title: 'Stored in Google Drive',
           subtitle: '${cloud.driveAccount ?? ''}  ·  private RecKip folder, encrypted',
+        ),
+        AppRow(
+          leading: const IconTile(icon: Icons.alternate_email_rounded, size: 34),
+          title: cloud.username == null ? 'Choose your username' : '@${cloud.username}',
+          subtitle: cloud.username == null
+              ? 'So people can share profiles with you'
+              : 'Your username. People share profiles with you by it.',
+          chevron: cloud.username == null,
+          onTap: cloud.username == null ? _chooseUsername : null,
+        ),
+        AppRow(
+          leading: const IconTile(icon: Icons.group_rounded, size: 34),
+          title: 'Sharing',
+          subtitle: 'Profiles you share, and profiles shared with you',
+          chevron: true,
+          onTap: () => context.push('/settings/sharing'),
         ),
         AppRow(
           leading: IconTile(icon: icon, size: 34, color: fg),
