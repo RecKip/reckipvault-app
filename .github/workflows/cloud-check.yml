@@ -1,0 +1,15 @@
+name: Check Firebase setup
+
+on:
+  push:
+    branches: [main]
+    paths: ['app/lib/cloud/cloud_config.dart', 'firestore.rules', 'app/tool/cloud_check.sh', '.github/workflows/cloud-check.yml']
+  workflow_dispatch:
+
+jobs:
+  check:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v5
+      - name: Check sign-in, Firestore, rules, contact form and Drive API
+        run: app/tool/cloud_check.sh
