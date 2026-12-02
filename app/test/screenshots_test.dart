@@ -11,6 +11,7 @@ import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:go_router/go_router.dart';
+import 'package:reckip/cloud/cloud_sync.dart';
 import 'package:reckip/core/router.dart';
 import 'package:reckip/core/settings.dart';
 import 'package:reckip/core/theme.dart';
@@ -148,6 +149,18 @@ void main() {
   testWidgets('group page', (t) => shoot(t, '/profiles/$groupId', 'group'));
   testWidgets('group form', (t) => shoot(t, '/profiles/$groupId/edit', 'group-form'));
   testWidgets('record wide', (t) => shoot(t, '/records/$recordId', 'record-wide', wide: true));
+  testWidgets('account sign in', (t) async {
+    CloudSync.instance
+      ..forceConfigured = true
+      ..status = CloudStatus.signedOut;
+    await shoot(t, '/settings/account', 'account');
+  });
+  testWidgets('account sign in wide', (t) async {
+    CloudSync.instance
+      ..forceConfigured = true
+      ..status = CloudStatus.signedOut;
+    await shoot(t, '/settings/account', 'account-wide', wide: true);
+  });
   testWidgets('record types', (t) => shoot(t, '/settings/categories', 'categories'));
   testWidgets('edit record type', (t) => shoot(t, '/settings/categories/bank', 'category-edit'));
   testWidgets('edit record type wide', (t) => shoot(t, '/settings/categories/bank', 'category-edit-wide', wide: true));

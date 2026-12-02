@@ -12,21 +12,25 @@
   <header class="top"><div class="wrap top-in"><a class="brand" href="./"><img src="img/icon-192.png" alt="" width="34" height="34" /><span>RecKip</span></a></div></header>
   <main class="wrap narrow" style="padding: 48px 0 96px">
     <h1 style="font-size: 48px; margin-bottom: 28px">Privacy</h1>
-    <p>RecKip keeps everything you add on your own device. There is no RecKip account and no RecKip server.</p>
+    <p>RecKip works fully without an account: everything you add stays on your own device. Signing in is optional and only used to keep your devices in step and to back up to your Google Drive.</p>
     <h3>Where your data is stored</h3>
     <p>On Android and iPhone, in the app's private storage on the phone. On the web, in your browser's storage for this site. People, records, attached photos and documents, notes, reminders and business cards all stay there.</p>
+    <h3>If you sign in to sync</h3>
+    <p>Your account (email, or your Google account) is handled by Google Firebase Authentication. Before anything is uploaded, RecKip encrypts it on your device with AES-256-GCM, using a key that is itself locked with your PIN. The encrypted copy is stored in Google Cloud Firestore. Neither we nor Google can read your records, files or notes, and we can't recover them without your PIN.</p>
+    <h3>Google Drive backups</h3>
+    <p>If you choose to back up to Google Drive, RecKip asks for access only to its own hidden app folder in your Drive. Backups there are encrypted the same way. RecKip can't see your other Drive files.</p>
     <h3>What we collect</h3>
-    <p>Nothing. The app doesn't send your records, files or usage anywhere. The website loads fonts from Google Fonts; that's the only outside request.</p>
+    <p>No analytics and no tracking. Without an account, the app sends nothing anywhere. With an account, the only things stored are your sign-in email and the encrypted copy described above. Messages you send through the website's contact form are stored so we can read and answer them.</p>
     <h3>Reminders</h3>
     <p>Reminders are scheduled by your phone's own notification system.</p>
-    <h3>Backups</h3>
-    <p>When you create a backup, RecKip makes a file containing your records and attachments and hands it to you. Where it goes next is up to you. The file isn't encrypted, so store it as carefully as the documents themselves.</p>
+    <h3>Backup files</h3>
+    <p>A backup file you save yourself (Back up and restore) contains your records and attachments and isn't encrypted, so store it as carefully as the documents themselves.</p>
     <h3>Sharing</h3>
-    <p>When you share a business card or a file, it goes only to the app or person you choose in your phone's share sheet.</p>
+    <p>When you share a business card, a file or a profile, it goes only to the app or person you choose in your phone's share sheet. Shared profiles can be locked with a password.</p>
     <h3>Deleting your data</h3>
-    <p>Delete a person in the app to remove all their records and files. Uninstalling the app, or clearing this site's data in your browser, removes everything.</p>
+    <p>Delete a person in the app to remove all their records and files. In Settings → Account and sync, Delete cloud copy removes everything from the cloud. Uninstalling the app, or clearing this site's data in your browser, removes everything on that device.</p>
     <h3>Contact</h3>
-    <p>Questions: open an issue at <a href="https://github.com/fahadrazacc/reckip-app/issues">github.com/fahadrazacc/reckip-app</a>.</p>
+    <p>Questions: use the <a href="./#contact">contact form</a>, or open an issue at <a href="https://github.com/fahadrazacc/reckip-app/issues">github.com/fahadrazacc/reckip-app</a>.</p>
   </main>
 </body>
 </html>

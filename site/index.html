@@ -34,6 +34,7 @@
         <a href="#cards">Business cards</a>
         <a href="#private">Privacy</a>
         <a href="#download">Download</a>
+        <a href="#contact">Contact</a>
       </nav>
       <a class="btn solid" href="app/">Open RecKip</a>
     </div>
@@ -50,7 +51,7 @@
             <a class="btn solid big" href="app/">Open the web app</a>
             <a class="btn line big" href="#download">Get it for Android or iPhone</a>
           </div>
-          <p class="small">Free. No account needed: your records stay on your phone or in your browser.</p>
+          <p class="small">Free. No account needed. Sign in only if you want your records on all your devices.</p>
         </div>
 
         <div class="file" data-file>
@@ -153,15 +154,15 @@
     <!-- Privacy -->
     <section class="family" id="private">
       <div class="wrap">
-        <h2>Your records never leave your device.</h2>
+        <h2>Your records stay yours.</h2>
         <div class="three">
           <div>
-            <h3>No account, no server</h3>
-            <p>RecKip saves everything on your phone, or in your browser on the web. Nothing is uploaded anywhere, so there's no password to leak and nothing for anyone else to read.</p>
+            <h3>Encrypted before it leaves</h3>
+            <p>Use RecKip with no account at all and nothing leaves your phone. Turn on sync and everything is encrypted with your PIN first, so the cloud only holds data nobody else can read, not even us.</p>
           </div>
           <div>
             <h3>Backups you control</h3>
-            <p>Make a backup file whenever you like, with every photo and PDF inside, and keep it in Google Drive, iCloud or a USB stick. Restore it on a new phone in a minute.</p>
+            <p>Back up to your own Google Drive in one tap, encrypted, or save a backup file with every photo and PDF inside. Restore it on a new phone in a minute.</p>
           </div>
           <div>
             <h3>Locked when you're away</h3>
@@ -200,15 +201,15 @@
         <h2>Questions</h2>
         <details>
           <summary>Who can see my documents?</summary>
-          <p>Only people holding your unlocked phone or computer. RecKip has no account and no server: your records, photos and PDFs are stored on the device itself.</p>
+          <p>Only you. Without an account, everything stays on the device itself. With sync turned on, your records are encrypted with your PIN before upload, and only your own devices can open them.</p>
         </details>
         <details>
           <summary>What if I lose my phone?</summary>
-          <p>Your records go with it, so make a backup from the Back up screen now and then and keep the file somewhere safe. Restoring it on a new phone brings everything back, files included.</p>
+          <p>Sign in on your new phone and enter your PIN: everything comes back, files included. Without an account, restore a backup from Google Drive or from a backup file.</p>
         </details>
         <details>
-          <summary>Can my family use it on their phones?</summary>
-          <p>Yes, but each phone keeps its own copy for now. To hand over a set of records, make a backup and restore it on the other phone. Syncing between devices is planned.</p>
+          <summary>Can I use it on my phone and computer?</summary>
+          <p>Yes. Sign in with email or Google in Settings → Account and sync, and your records, files, notes and cards stay in step on your phone, tablet and the web app. Family members can share their own profile with you as a file, choosing what to include.</p>
         </details>
         <details>
           <summary>What happens if I forget to open the app?</summary>
@@ -220,6 +221,35 @@
         </details>
       </div>
     </section>
+
+    <section class="contact" id="contact">
+      <div class="wrap contact-in">
+        <div class="contact-intro">
+          <h2>Get in touch</h2>
+          <p>Found a problem, have an idea, or a question? Send it here. Leave your email if you'd like a reply.</p>
+          <p class="small">Please never include document numbers or anything from your records in a message.</p>
+        </div>
+        <form class="contact-form" id="contact-form" novalidate>
+          <fieldset class="kinds">
+            <legend>What is it about?</legend>
+            <label><input type="radio" name="kind" value="feedback" checked /><span>Feedback</span></label>
+            <label><input type="radio" name="kind" value="idea" /><span>Idea</span></label>
+            <label><input type="radio" name="kind" value="problem" /><span>Problem</span></label>
+            <label><input type="radio" name="kind" value="question" /><span>Question</span></label>
+          </fieldset>
+          <div class="form-row">
+            <label class="form-field"><span>Name <em>(optional)</em></span><input name="name" autocomplete="name" maxlength="100" /></label>
+            <label class="form-field"><span>Email <em>(optional, for a reply)</em></span><input name="email" type="email" autocomplete="email" maxlength="200" /></label>
+          </div>
+          <label class="form-field"><span>Message</span><textarea name="message" rows="5" maxlength="2000" required></textarea></label>
+          <label class="hp" aria-hidden="true">Leave this empty <input name="website" tabindex="-1" autocomplete="off" /></label>
+          <div class="form-foot">
+            <button class="btn solid big" type="submit">Send message</button>
+            <p class="form-status" role="status" aria-live="polite"></p>
+          </div>
+        </form>
+      </div>
+    </section>
   </main>
 
   <footer class="foot">
@@ -227,6 +257,7 @@
       <span class="brand small-brand"><img src="img/icon-192.png" alt="" width="24" height="24" /> RecKip</span>
       <nav aria-label="Footer">
         <a href="app/">Web app</a>
+        <a href="#contact">Contact</a>
         <a href="privacy.html">Privacy</a>
         <a href="https://github.com/fahadrazacc/reckip-app">Source</a>
       </nav>

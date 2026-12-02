@@ -72,3 +72,72 @@
     tabs.forEach((t, j) => (t.tabIndex = j === 0 ? 0 : -1));
   }
 }
+
+// Contact form: saved to the `feedback` collection in RecKip's Firestore
+// (create-only rules). The deploy fills in the project from app/lib/cloud/cloud_config.dart.
+{
+  const API_KEY = '__FIREBASE_API_KEY__';
+  const PROJECT = '__FIREBASE_PROJECT_ID__';
+  const ready = API_KEY && !API_KEY.startsWith('__') && PROJECT && !PROJECT.startsWith('__');
+  const form = document.getElementById('contact-form');
+  const status = form && form.querySelector('.form-status');
+  const say = (text, kind) => {
+    status.textContent = text;
+    status.dataset.kind = kind || '';
+  };
+  form && form.addEventListener('input', () => status.dataset.kind === 'ok' && say(''));
+  form &&
+    form.addEventListener('submit', async (e) => {
+      e.preventDefault();
+      const f = new FormData(form);
+      const message = String(f.get('message') || '').trim();
+      const email = String(f.get('email') || '').trim();
+      const kind = String(f.get('kind') || 'feedback');
+      if (f.get('website')) return say('Thanks, your message was sent.', 'ok'); // bot
+      if (!message) {
+        form.message.focus();
+        return say('Write a message before sending.', 'error');
+      }
+      if (email && !form.email.checkValidity()) {
+        form.email.focus();
+        return say('Check the email address, or leave it empty.', 'error');
+      }
+      if (!ready) {
+        // Not connected yet: open a prefilled GitHub issue instead.
+        const title = encodeURIComponent(kind[0].toUpperCase() + kind.slice(1) + ': ' + message.slice(0, 60));
+        window.open('https://github.com/fahadrazacc/reckip-app/issues/new?title=' + title + '&body=' + encodeURIComponent(message), '_blank', 'noopener');
+        return say('Opened GitHub so you can post it there.', 'ok');
+      }
+      const button = form.querySelector('button[type=submit]');
+      button.disabled = true;
+      say('Sending…');
+      const str = (v) => ({ stringValue: v });
+      try {
+        const res = await fetch(
+          'https://firestore.googleapis.com/v1/projects/' + PROJECT + '/databases/(default)/documents/feedback?key=' + API_KEY,
+          {
+            method: 'POST',
+            headers: { 'Content-Type': 'application/json' },
+            body: JSON.stringify({
+              fields: {
+                kind: str(kind),
+                name: str(String(f.get('name') || '').trim().slice(0, 100)),
+                email: str(email.slice(0, 200)),
+                message: str(message.slice(0, 2000)),
+                source: str('website'),
+                createdAt: { timestampValue: new Date().toISOString() },
+              },
+            }),
+          },
+        );
+        if (!res.ok) throw new Error(String(res.status));
+        form.reset();
+        say(email ? 'Thanks, your message was sent. We’ll reply by email.' : 'Thanks, your message was sent.', 'ok');
+      } catch {
+        say('Your message wasn’t sent. Check your connection and try again.', 'error');
+      } finally {
+        button.disabled = false;
+      }
+    });
+}
+

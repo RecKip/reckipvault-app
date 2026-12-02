@@ -1,0 +1,539 @@
+import 'package:flutter/material.dart';
+import 'package:flutter_riverpod/flutter_riverpod.dart';
+
+import '../../cloud/cloud_sync.dart';
+import '../../cloud/drive_backups.dart';
+import '../../cloud/firebase_rest.dart';
+import '../../cloud/google_auth.dart';
+import '../../core/settings.dart';
+import '../../core/theme.dart';
+import '../../data/backup.dart';
+import '../../data/providers.dart';
+import '../../widgets/common.dart';
+import '../../widgets/ui.dart';
+import '../lock/pin_pad.dart';
+
+String _ago(DateTime? t) {
+  if (t == null) return 'Not yet';
+  final d = DateTime.now().difference(t);
+  if (d.inSeconds < 60) return 'Just now';
+  if (d.inMinutes < 60) return '${d.inMinutes} min ago';
+  if (d.inHours < 24) return '${d.inHours} h ago';
+  return fmtDate(t);
+}
+
+String _size(int b) => b < 1024 * 1024 ? '${(b / 1024).ceil()} KB' : '${(b / 1024 / 1024).toStringAsFixed(1)} MB';
+
+/// Asks for a PIN in a dialog. Returns null when cancelled.
+Future<String?> askPin(BuildContext context, {required String title, required String message, required int length, String? error}) {
+  return showDialog<String>(
+    context: context,
+    builder: (c) => AlertDialog(
+      title: Text(title),
+      content: SizedBox(
+        width: 340,
+        child: Column(mainAxisSize: MainAxisSize.min, children: [
+          Text(message, style: TextStyle(color: c.c.muted)),
+          const SizedBox(height: 16),
+          PinPad(length: length, error: error, onComplete: (pin) => Navigator.pop(c, pin)),
+        ]),
+      ),
+      actions: [TextButton(onPressed: () => Navigator.pop(c), child: const Text('Cancel'))],
+    ),
+  );
+}
+
+/// Settings → Account and sync.
+class AccountScreen extends ConsumerWidget {
+  const AccountScreen({super.key});
+
+  @override
+  Widget build(BuildContext context, WidgetRef ref) {
+    final cloud = CloudSync.instance;
+    return Scaffold(
+      appBar: AppBar(title: const Text('Account and sync')),
+      body: ListenableBuilder(
+        listenable: cloud,
+        builder: (context, _) => switch (cloud.status) {
+          CloudStatus.notConfigured => const _NotConfigured(),
+          CloudStatus.signedOut => const _SignIn(),
+          CloudStatus.needsPin => const _PinStep(),
+          _ => const _Connected(),
+        },
+      ),
+    );
+  }
+}
+
+class _Intro extends StatelessWidget {
+  const _Intro();
+
+  @override
+  Widget build(BuildContext context) {
+    final c = context.c;
+    Widget point(IconData i, String t) => Padding(
+          padding: const EdgeInsets.only(top: 10),
+          child: Row(crossAxisAlignment: CrossAxisAlignment.start, children: [
+            Icon(i, size: 20, color: c.accent),
+            const SizedBox(width: 10),
+            Expanded(child: Text(t, style: TextStyle(color: c.muted, height: 1.4))),
+          ]),
+        );
+    return Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+      const IconTile(icon: Icons.sync_lock_rounded, size: 52),
+      const SizedBox(height: 14),
+      Text('Keep RecKip on all your devices', style: Theme.of(context).textTheme.titleLarge),
+      point(Icons.devices_rounded, 'Your records, files, notes and cards on your phone, tablet and the web app.'),
+      point(Icons.lock_rounded, 'Encrypted with your PIN before it leaves this device. Nobody else can read it, not even us.'),
+      point(Icons.add_to_drive_rounded, 'Back up to your own Google Drive and restore on any device.'),
+    ]);
+  }
+}
+
+class _NotConfigured extends StatelessWidget {
+  const _NotConfigured();
+
+  @override
+  Widget build(BuildContext context) => PageBody(children: const [
+        _Intro(),
+        SizedBox(height: 20),
+        NoticeBanner(
+          icon: Icons.info_outline_rounded,
+          title: 'Sign-in is coming soon',
+          subtitle: "This version doesn't have sign-in set up yet. Everything works on this device, and Back up and restore moves your data.",
+          tone: Tone.accent,
+        ),
+      ]);
+}
+
+// ---------------------------------------------------------------- sign in
+class _SignIn extends StatefulWidget {
+  const _SignIn();
+
+  @override
+  State<_SignIn> createState() => _SignInState();
+}
+
+class _SignInState extends State<_SignIn> {
+  final _email = TextEditingController();
+  final _password = TextEditingController();
+  bool _create = false;
+  bool _busy = false;
+  bool _hide = true;
+  String? _error = CloudSync.instance.error;
+
+  @override
+  void dispose() {
+    _email.dispose();
+    _password.dispose();
+    super.dispose();
+  }
+
+  Future<void> _run(Future<void> Function() job) async {
+    setState(() {
+      _busy = true;
+      _error = null;
+    });
+    try {
+      await job();
+    } on CloudError catch (e) {
+      if (e.code != 'cancelled' && mounted) setState(() => _error = e.message);
+    } catch (e) {
+      if (mounted) setState(() => _error = '$e');
+    } finally {
+      if (mounted) setState(() => _busy = false);
+    }
+  }
+
+  void _submit() {
+    if (_email.text.trim().isEmpty || _password.text.isEmpty) {
+      setState(() => _error = 'Enter your email and password.');
+      return;
+    }
+    _run(() => CloudSync.instance.signInWithEmail(_email.text, _password.text, create: _create));
+  }
+
+  Future<void> _forgot() async {
+    if (_email.text.trim().isEmpty) {
+      setState(() => _error = 'Enter your email first, then tap Forgot password.');
+      return;
+    }
+    await _run(() async {
+      await CloudSync.instance.resetPassword(_email.text);
+      if (mounted) {
+        ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text('Password reset email sent to ${_email.text.trim()}')));
+      }
+    });
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final c = context.c;
+    final form = Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
+      SegmentedButton<bool>(
+        segments: const [
+          ButtonSegment(value: false, label: Text('Sign in')),
+          ButtonSegment(value: true, label: Text('Create account')),
+        ],
+        selected: {_create},
+        onSelectionChanged: (s) => setState(() {
+          _create = s.first;
+          _error = null;
+        }),
+      ),
+      const SizedBox(height: 16),
+      TextField(
+        controller: _email,
+        keyboardType: TextInputType.emailAddress,
+        autofillHints: const [AutofillHints.email],
+        decoration: const InputDecoration(labelText: 'Email'),
+      ),
+      const SizedBox(height: 12),
+      TextField(
+        controller: _password,
+        obscureText: _hide,
+        autofillHints: [_create ? AutofillHints.newPassword : AutofillHints.password],
+        onSubmitted: (_) => _submit(),
+        decoration: InputDecoration(
+          labelText: 'Password',
+          helperText: _create ? 'At least 6 characters' : null,
+          suffixIcon: IconButton(
+            icon: Icon(_hide ? Icons.visibility_rounded : Icons.visibility_off_rounded),
+            onPressed: () => setState(() => _hide = !_hide),
+          ),
+        ),
+      ),
+      if (_error != null) Padding(padding: const EdgeInsets.only(top: 12), child: Text(_error!, style: TextStyle(color: c.bad))),
+      const SizedBox(height: 16),
+      FilledButton(
+        onPressed: _busy ? null : _submit,
+        child: _busy
+            ? const SizedBox(width: 20, height: 20, child: CircularProgressIndicator(strokeWidth: 2.4))
+            : Text(_create ? 'Create account' : 'Sign in'),
+      ),
+      if (!_create) TextButton(onPressed: _busy ? null : _forgot, child: const Text('Forgot password?')),
+      if (GoogleAuth.available) ...[
+        const SizedBox(height: 8),
+        Row(children: [
+          Expanded(child: Divider(color: c.line)),
+          Padding(padding: const EdgeInsets.symmetric(horizontal: 12), child: Text('or', style: TextStyle(color: c.muted))),
+          Expanded(child: Divider(color: c.line)),
+        ]),
+        const SizedBox(height: 8),
+        OutlinedButton.icon(
+          onPressed: _busy ? null : () => _run(CloudSync.instance.signInWithGoogle),
+          icon: const Icon(Icons.account_circle_rounded),
+          label: const Text('Continue with Google'),
+        ),
+      ],
+    ]);
+
+    return PageBody(children: [
+      LayoutBuilder(builder: (context, box) {
+        final card = Container(
+          padding: const EdgeInsets.all(20),
+          decoration: BoxDecoration(color: c.surface, borderRadius: BorderRadius.circular(radius), border: Border.all(color: c.line)),
+          child: AutofillGroup(child: form),
+        );
+        if (box.maxWidth < 860) return Column(children: [const _Intro(), const SizedBox(height: 22), card]);
+        return Row(crossAxisAlignment: CrossAxisAlignment.start, children: [
+          const Expanded(child: _Intro()),
+          const SizedBox(width: 40),
+          Expanded(child: card),
+        ]);
+      }),
+    ]);
+  }
+}
+
+// ---------------------------------------------------------------- PIN
+class _PinStep extends StatefulWidget {
+  const _PinStep();
+
+  @override
+  State<_PinStep> createState() => _PinStepState();
+}
+
+class _PinStepState extends State<_PinStep> {
+  bool _busy = false;
+  String? _error;
+  int _attempt = 0;
+
+  Future<void> _connect(String pin) async {
+    setState(() {
+      _busy = true;
+      _error = null;
+    });
+    try {
+      final ok = await CloudSync.instance.connect(pin);
+      if (!ok && mounted) {
+        setState(() {
+          _attempt++;
+          _error = CloudSync.instance.remoteExists
+              ? "That isn't this account's PIN. Use the PIN from your other device."
+              : "That isn't your RecKip PIN.";
+        });
+      }
+    } on CloudError catch (e) {
+      if (mounted) setState(() => _error = e.message);
+    } finally {
+      if (mounted) setState(() => _busy = false);
+    }
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final c = context.c;
+    final cloud = CloudSync.instance;
+    final existing = cloud.remoteExists;
+    return PageBody(children: [
+      Center(
+        child: ConstrainedBox(
+          constraints: const BoxConstraints(maxWidth: 420),
+          child: Column(children: [
+            const SizedBox(height: 8),
+            const IconTile(icon: Icons.key_rounded, size: 56),
+            const SizedBox(height: 16),
+            Text(existing ? 'Enter your RecKip PIN' : 'Turn on sync', style: Theme.of(context).textTheme.titleLarge),
+            const SizedBox(height: 8),
+            Text(
+              existing
+                  ? '${cloud.user?.email ?? 'This account'} already has RecKip data. Enter the PIN you use on your other device. '
+                      'It becomes this device\'s PIN too, and both sets of records are combined.'
+                  : 'Enter your PIN. Your data is encrypted with it before it leaves this device.',
+              textAlign: TextAlign.center,
+              style: TextStyle(color: c.muted, height: 1.45),
+            ),
+            const SizedBox(height: 22),
+            if (_busy)
+              const Padding(padding: EdgeInsets.all(40), child: CircularProgressIndicator())
+            else
+              PinPad(
+                key: ValueKey(_attempt),
+                length: existing ? cloud.remotePinLength : Settings.instance.pinLength,
+                error: _error,
+                onComplete: _connect,
+              ),
+            const SizedBox(height: 12),
+            TextButton(onPressed: _busy ? null : cloud.signOut, child: const Text('Use a different account')),
+          ]),
+        ),
+      ),
+    ]);
+  }
+}
+
+// ---------------------------------------------------------------- signed in
+class _Connected extends ConsumerStatefulWidget {
+  const _Connected();
+
+  @override
+  ConsumerState<_Connected> createState() => _ConnectedState();
+}
+
+class _ConnectedState extends ConsumerState<_Connected> {
+  List<DriveFile>? _backups;
+  bool _driveBusy = false;
+  String? _driveError;
+
+  Future<void> _drive(Future<void> Function() job) async {
+    setState(() {
+      _driveBusy = true;
+      _driveError = null;
+    });
+    try {
+      await job();
+    } on CloudError catch (e) {
+      if (e.code != 'cancelled' && mounted) setState(() => _driveError = e.message);
+    } catch (e) {
+      if (mounted) setState(() => _driveError = '$e');
+    } finally {
+      if (mounted) setState(() => _driveBusy = false);
+    }
+  }
+
+  Future<void> _backUp() => _drive(() async {
+        final f = await DriveBackups.backUp();
+        _backups = await DriveBackups.list();
+        if (mounted) ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text('Backed up to Google Drive (${_size(f.size)})')));
+      });
+
+  Future<void> _restore(DriveFile f) async {
+    Map<String, dynamic>? doc;
+    String? pin;
+    await _drive(() async {
+      while (doc == null) {
+        try {
+          doc = await DriveBackups.download(f.id, pin: pin);
+        } on WrongBackupPin catch (e) {
+          if (!mounted) return;
+          pin = await askPin(
+            context,
+            title: 'PIN for this backup',
+            message: 'This backup was made with a different PIN. Enter the PIN you had then.',
+            length: e.length,
+            error: e.needed ? null : "That PIN didn't open it.",
+          );
+          if (pin == null) return;
+        }
+      }
+    });
+    if (doc == null || !mounted) return;
+    final summary = Backup.summarize(doc!);
+    final choice = await showDialog<String>(
+      context: context,
+      builder: (c) => AlertDialog(
+        title: const Text('Restore this backup?'),
+        content: Text('${summary.describe}\nMade ${fmtDate(f.created)}\n\n'
+            'Add to what\'s here keeps your current data and adds or updates items from the backup. '
+            'Replace everything deletes what\'s here first, on all your synced devices.'),
+        actions: [
+          TextButton(onPressed: () => Navigator.pop(c), child: const Text('Cancel')),
+          TextButton(onPressed: () => Navigator.pop(c, 'replace'), child: const Text('Replace everything')),
+          FilledButton(onPressed: () => Navigator.pop(c, 'merge'), child: const Text('Add to what\'s here')),
+        ],
+      ),
+    );
+    if (choice == null) return;
+    await _drive(() async {
+      await Backup.restore(doc!, replace: choice == 'replace');
+      refreshAll(ref);
+      if (mounted) ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text('Restored ${summary.describe}')));
+    });
+  }
+
+  Future<void> _adoptPin() async {
+    String? error;
+    while (true) {
+      final pin = await askPin(
+        context,
+        title: 'Enter your new PIN',
+        message: 'Your RecKip PIN was changed on another device. Enter it so this device uses the same PIN.',
+        length: CloudSync.instance.remotePinLength,
+        error: error,
+      );
+      if (pin == null) return;
+      if (await CloudSync.instance.adoptAccountPin(pin)) {
+        if (mounted) ScaffoldMessenger.of(context).showSnackBar(const SnackBar(content: Text('PIN updated on this device')));
+        return;
+      }
+      error = "That isn't the new PIN.";
+    }
+  }
+
+  Future<void> _deleteCloud() async {
+    final ok = await confirm(
+      context,
+      title: 'Delete your cloud copy?',
+      message: 'Removes your encrypted data from the cloud and signs you out. Everything stays on this device. '
+          'Other devices keep what they have but stop syncing.',
+    );
+    if (!ok) return;
+    try {
+      await CloudSync.instance.deleteCloudCopy();
+    } catch (e) {
+      if (mounted) showError(context, e);
+    }
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final c = context.c;
+    final cloud = CloudSync.instance;
+    final u = cloud.user;
+    final (IconData icon, Tone tone, String title, String sub) = switch (cloud.status) {
+      CloudStatus.syncing => (Icons.sync_rounded, Tone.accent, 'Syncing…', 'Last synced ${_ago(cloud.lastSync).toLowerCase()}'),
+      CloudStatus.error => (Icons.sync_problem_rounded, Tone.bad, 'Sync problem', cloud.error ?? 'Will retry automatically.'),
+      _ => (Icons.cloud_done_rounded, Tone.good, 'Up to date', 'Last synced ${_ago(cloud.lastSync).toLowerCase()}'),
+    };
+    final (fg, _) = toneColors(context, tone);
+
+    return PageBody(children: [
+      Group(children: [
+        AppRow(
+          leading: CircleAvatar(
+            backgroundColor: c.accentSoft,
+            child: Text((u?.email.isNotEmpty ?? false) ? u!.email[0].toUpperCase() : '?',
+                style: TextStyle(color: c.accentInk, fontWeight: FontWeight.w700)),
+          ),
+          title: u?.email ?? '',
+          subtitle: u?.provider == 'google.com' ? 'Signed in with Google' : 'Signed in with email',
+        ),
+        AppRow(
+          leading: IconTile(icon: icon, size: 34, color: fg),
+          title: title,
+          subtitle: sub,
+          trailing: TextButton(
+            onPressed: cloud.status == CloudStatus.syncing ? null : cloud.syncNow,
+            child: const Text('Sync now'),
+          ),
+        ),
+      ]),
+      if (cloud.pinChangedElsewhere) ...[
+        const SizedBox(height: 12),
+        NoticeBanner(
+          icon: Icons.key_rounded,
+          title: 'Your PIN was changed on another device',
+          subtitle: 'Tap to enter it, so this device uses the same PIN.',
+          onTap: _adoptPin,
+        ),
+      ],
+      if (cloud.skippedFiles > 0)
+        Padding(
+          padding: const EdgeInsets.fromLTRB(4, 10, 4, 0),
+          child: Text(
+            '${cloud.skippedFiles} ${cloud.skippedFiles == 1 ? 'file is' : 'files are'} over 20 MB and stay on this device only '
+            '(they are still in your backups).',
+            style: TextStyle(color: c.muted, fontSize: 13),
+          ),
+        ),
+      Padding(
+        padding: const EdgeInsets.fromLTRB(4, 10, 4, 0),
+        child: Text('Changes sync automatically. Everything is encrypted with your PIN before upload.',
+            style: TextStyle(color: c.muted, fontSize: 13)),
+      ),
+      const SectionLabel('Google Drive backups'),
+      Group(children: [
+        AppRow(
+          leading: const IconTile(icon: Icons.add_to_drive_rounded, size: 34),
+          title: 'Back up now',
+          subtitle: 'Encrypted, in RecKip\'s private folder in your Google Drive. The newest 10 are kept.',
+          trailing: _driveBusy ? const SizedBox(width: 22, height: 22, child: CircularProgressIndicator(strokeWidth: 2.4)) : null,
+          onTap: _driveBusy ? null : _backUp,
+        ),
+        AppRow(
+          leading: const IconTile(icon: Icons.restore_rounded, size: 34),
+          title: _backups == null ? 'Show backups' : 'Refresh list',
+          chevron: true,
+          onTap: _driveBusy ? null : () => _drive(() async => _backups = await DriveBackups.list()),
+        ),
+        for (final f in _backups ?? const <DriveFile>[])
+          AppRow(
+            leading: Icon(Icons.description_rounded, color: c.muted),
+            title: fmtDate(f.created),
+            subtitle: '${TimeOfDay.fromDateTime(f.created).format(context)}  ·  ${_size(f.size)}',
+            trailing: const Text('Restore'),
+            onTap: _driveBusy ? null : () => _restore(f),
+          ),
+        if (_backups != null && _backups!.isEmpty) const AppRow(title: 'No backups in Google Drive yet'),
+      ]),
+      if (_driveError != null) Padding(padding: const EdgeInsets.fromLTRB(4, 10, 4, 0), child: Text(_driveError!, style: TextStyle(color: c.bad))),
+      const SectionLabel('Account'),
+      Group(children: [
+        AppRow(
+          leading: const IconTile(icon: Icons.logout_rounded, size: 34),
+          title: 'Sign out',
+          subtitle: 'Your data stays on this device',
+          onTap: cloud.signOut,
+        ),
+        AppRow(
+          leading: const IconTile(icon: Icons.cloud_off_rounded, size: 34, danger: true),
+          title: 'Delete cloud copy',
+          titleColor: c.bad,
+          subtitle: 'Remove your encrypted data from the cloud',
+          onTap: _deleteCloud,
+        ),
+      ]),
+    ]);
+  }
+}

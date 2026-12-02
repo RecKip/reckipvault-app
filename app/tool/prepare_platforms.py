@@ -119,6 +119,27 @@ def plist(t):
 
 edit("ios/Runner/Info.plist", plist)
 
+# Google sign-in on iPhone needs the iOS client's reversed id as a URL scheme.
+_cfg = (ROOT / "lib/cloud/cloud_config.dart").read_text()
+_ios_client = (re.search(r"iosClientId = '([^']*)'", _cfg) or [None, ""])[1]
+if _ios_client:
+    _scheme = ".".join(reversed(_ios_client.split(".")))
+
+    def google_scheme(t):
+        block = f"""	<key>GIDClientID</key>
+	<string>{_ios_client}</string>
+	<key>CFBundleURLTypes</key>
+	<array>
+		<dict>
+			<key>CFBundleURLSchemes</key>
+			<array><string>{_scheme}</string></array>
+		</dict>
+	</array>
+"""
+        return once(t, "GIDClientID", lambda s: re.sub(r"</dict>\s*</plist>\s*$", block + "</dict>\n</plist>\n", s))
+
+    edit("ios/Runner/Info.plist", google_scheme)
+
 
 def app_delegate(t):
     t = once(t, "import UserNotifications", lambda s: s.replace("import Flutter", "import Flutter\nimport UserNotifications", 1))

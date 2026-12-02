@@ -1,0 +1,25 @@
+rules_version = '2';
+service cloud.firestore {
+  match /databases/{database}/documents {
+    // RecKip sync: each account reads and writes only its own encrypted copy.
+    match /reckip/{uid} {
+      allow read, write: if request.auth != null && request.auth.uid == uid;
+      match /{rest=**} {
+        allow read, write: if request.auth != null && request.auth.uid == uid;
+      }
+    }
+
+    // Website contact form: anyone can send, nobody can read from outside the console.
+    match /feedback/{id} {
+      allow create: if request.resource.data.keys().hasOnly(['kind', 'name', 'email', 'message', 'source', 'createdAt'])
+        && request.resource.data.kind in ['feedback', 'idea', 'problem', 'question']
+        && request.resource.data.message is string
+        && request.resource.data.message.size() > 0 && request.resource.data.message.size() <= 2000
+        && request.resource.data.name is string && request.resource.data.name.size() <= 100
+        && request.resource.data.email is string && request.resource.data.email.size() <= 200
+        && request.resource.data.source == 'website'
+        && request.resource.data.createdAt is timestamp;
+      allow read, update, delete: if false;
+    }
+  }
+}

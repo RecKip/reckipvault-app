@@ -3,6 +3,7 @@ import 'package:go_router/go_router.dart';
 
 import '../features/cards/card_editor_screen.dart';
 import '../features/categories/categories_screen.dart';
+import '../features/cloud/account_screen.dart';
 import '../features/categories/category_editor_screen.dart';
 import '../features/cards/card_screen.dart';
 import '../features/backup/backup_screen.dart';
@@ -28,6 +29,7 @@ final routerProvider = Provider<GoRouter>((ref) {
       GoRoute(path: '/backup', builder: (_, __) => const BackupScreen()),
       GoRoute(path: '/settings/profile', builder: (_, __) => const MyProfileScreen()),
       GoRoute(path: '/settings/pin', builder: (_, __) => const ChangePinScreen()),
+      GoRoute(path: '/settings/account', builder: (_, __) => const AccountScreen()),
       GoRoute(path: '/settings/categories', builder: (_, __) => const CategoriesScreen()),
       GoRoute(path: '/settings/categories/new', builder: (_, __) => const CategoryEditorScreen()),
       GoRoute(path: '/settings/categories/:id', builder: (_, s) => CategoryEditorScreen(categoryId: s.pathParameters['id'])),

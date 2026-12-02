@@ -2,7 +2,7 @@
 
 One Flutter codebase that runs as a website and as Android and iPhone apps. Same delivery setup as Ledgerly and PassKey Vault: GitHub Actions builds an Android APK release, an unsigned iPhone build, and deploys the website plus the web app to GitHub Pages.
 
-**Storage:** everything is stored **on the device**. There's no account and no server. Phones use Hive files in the app's private folder; the web app uses the browser's IndexedDB. Data moves between devices with a backup file.
+**Storage:** everything is stored **on the device** (Hive files on phones, IndexedDB on the web). An account is optional: signing in turns on **encrypted sync** between devices and **Google Drive backups**, through RecKip's own Firebase project (managed the same way as Ledgerly and PassKey Vault).
 
 ## Features
 - **Design**: same look as PassKey Vault and Ledgerly: cool grey page, white cards, Space Grotesk + Inter (bundled), light / dark / match-device themes, bottom tabs on phones and a sidebar on wide screens. Tabs: Home, Reminders, Notes, Settings.
@@ -23,10 +23,39 @@ One Flutter codebase that runs as a website and as Android and iPhone apps. Same
 - **Back up and restore**: one JSON file with every record and attachment; restore by adding to or replacing what's on the device.
 - **Lock**: Face ID / fingerprint on phones after 60 s in the background.
 
+## Firebase (same setup as Ledgerly, separate project)
+
+RecKip has its **own Firebase project** (not Ledgerly's `ledgerly-f2170`). Config lives in one file, `app/lib/cloud/cloud_config.dart`; until it's filled in, the app shows "Account and sync: coming soon" and everything else works.
+
+| What | Where |
+|---|---|
+| Sign-in (email/password, Google) | Firebase Authentication, called over its REST API (same code on Android, iPhone and web) |
+| Encrypted copy for sync | Firestore `reckip/{uid}`, `reckip/{uid}/chunks/{gen}-{n}`, `reckip/{uid}/files/{id}-{n}` |
+| Google Drive backups | the Drive app folder, files named `reckip-backup-*` (newest 10 kept) |
+| Website contact form | Firestore `feedback` |
+| Website + web app hosting | GitHub Pages, and Firebase Hosting (`https://<project>.web.app`) once the secret below is added |
+
+**Encryption.** A random 256-bit data key encrypts everything with AES-256-GCM on the device. The cloud only stores that key wrapped with your PIN (PBKDF2-HMAC-SHA256, 210,000 rounds). Changing the PIN re-wraps the key; other devices keep syncing and ask for the new PIN once. A new device signs in, enters the account's PIN, and that PIN becomes its PIN too.
+
+**Sync.** Three-way merge by row (`app/lib/cloud/merge.dart`): a change on one side wins; if both sides changed a row the newer `updated_at` wins; an edit beats a delete. Changes upload 4 s after you stop editing; other devices check every 2 minutes and when the app comes back to the foreground. Files over 20 MB stay on the device (they're still in backups).
+
+### One-time setup in the Firebase console
+1. Create the project **RecKip** at console.firebase.google.com.
+2. **Authentication → Sign-in method**: turn on Email/Password and Google. Copy Google's **Web client ID**.
+3. **Firestore Database → Create database**, then paste `firestore.rules` (in this repo) into **Rules** and publish.
+4. **Project settings → Your apps**:
+   - Web app → copy `apiKey` and `projectId`.
+   - Android app, package `app.reckip`, SHA-1 of the build key: `7A:46:72:BA:34:D6:FF:66:A8:66:47:23:CC:D6:7D:A9:06:41:9A:10` (for Google sign-in).
+   - iOS app, bundle ID `app.reckip` → `CLIENT_ID` from `GoogleService-Info.plist` (for Google sign-in on iPhone; email sign-in works without it).
+5. **Google Cloud console** (same project) → enable the **Google Drive API**; in **Credentials → Web client**, add `https://fahadrazacc.github.io`, your `*.web.app` address and `http://localhost` to **Authorized JavaScript origins**.
+6. Put the values in `app/lib/cloud/cloud_config.dart` and push. The builds pick them up (the website's contact form too).
+7. Optional, Firebase Hosting: **Project settings → Service accounts → Generate new private key**, and save the JSON as the GitHub secret `FIREBASE_SERVICE_ACCOUNT`. Every push then also deploys to Firebase Hosting.
+
+Read contact form messages in Firestore Database → `feedback`.
+
 ## Not in this version yet
-- **Sync between devices / family sharing**: needs a server. The Supabase backend in `supabase/` (database schema, access rules, reminder emails) is kept for that, but the app doesn't use it now.
 - **Apple Wallet / Google Wallet passes**: need a server to sign the pass. The pass builder in `supabase/functions/` is ready and tested for when the server comes back.
-- **Encrypted backups**.
+- **Encrypted backup files** (Google Drive backups are encrypted; saved backup files aren't yet).
 
 ## Builds (GitHub Actions, on every push to `main`)
 - **Android**: `.github/workflows/android-apk.yml` runs analysis and tests, builds a release APK signed with the committed test key (so each build installs over the last and keeps your data), and publishes it as a GitHub Release. Use your own private key for the Play Store.
@@ -57,9 +86,11 @@ flutter test --exclude-tags screenshots   # models, reminders, vCard, storage, b
 - `app/lib/data/backup.dart` – backup file export / restore
 - `app/lib/data/seed_categories.dart` – built-in record types, copied to the device on first run
 - `app/lib/core/scan.dart` – document scanner (to PDF)
+- `app/lib/cloud/` – Firebase sign-in (REST), encryption, sync and merge, Google Drive backups
+- `firestore.rules`, `firebase.json` – Firestore rules and Firebase Hosting config
 - `app/lib/core/notifications.dart` – on-device reminder scheduling
 - `app/lib/core/file_actions*.dart` – download (web) or share sheet (phones)
 - `app/lib/features/` – home, reminders, notes, profiles, records, cards, backup, lock
 - `site/` – landing page and privacy page
-- `supabase/` – server backend for later (not used by the app now)
+- `supabase/` – earlier server backend, not used (Firebase replaced it)
 

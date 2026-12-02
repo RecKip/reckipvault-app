@@ -3,6 +3,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 
+import '../../cloud/cloud_sync.dart';
 import '../../core/settings.dart';
 import '../../core/theme.dart';
 import '../../data/backup.dart';
@@ -95,6 +96,7 @@ class _SettingsScreenState extends ConsumerState<SettingsScreen> {
       action: 'Erase',
     );
     if (!ok) return;
+    await CloudSync.instance.signOut();
     await s.eraseEverything();
     refreshAll(ref);
   }
@@ -219,6 +221,29 @@ class _SettingsScreenState extends ConsumerState<SettingsScreen> {
 
           const SectionLabel('Your data'),
           Group(children: [
+            ListenableBuilder(
+              listenable: CloudSync.instance,
+              builder: (context, _) {
+                final cloud = CloudSync.instance;
+                return AppRow(
+                  leading: IconTile(
+                    icon: cloud.status == CloudStatus.error ? Icons.sync_problem_rounded : Icons.sync_lock_rounded,
+                    size: 34,
+                    color: cloud.status == CloudStatus.error ? c.bad : null,
+                  ),
+                  title: 'Account and sync',
+                  subtitle: switch (cloud.status) {
+                    CloudStatus.notConfigured => 'Coming soon',
+                    CloudStatus.signedOut => 'Sign in to sync between devices and back up to Google Drive',
+                    CloudStatus.needsPin => 'Enter your PIN to finish turning on sync',
+                    CloudStatus.error => cloud.error ?? 'Sync problem',
+                    _ => cloud.user?.email ?? 'Signed in',
+                  },
+                  chevron: true,
+                  onTap: () => context.push('/settings/account'),
+                );
+              },
+            ),
             AppRow(
               leading: IconTile(
                 icon: Icons.cloud_upload_rounded,
@@ -378,6 +403,7 @@ class _ChangePinScreenState extends State<ChangePinScreen> {
           return;
         }
         await s.setPin(pin);
+        await CloudSync.instance.pinChanged(pin);
         if (mounted) {
           ScaffoldMessenger.of(context).showSnackBar(const SnackBar(content: Text('PIN changed')));
           context.pop();

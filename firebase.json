@@ -1,0 +1,12 @@
+{
+  "hosting": {
+    "public": "firebase_site",
+    "ignore": ["firebase.json", "**/.*"],
+    "cleanUrls": true,
+    "headers": [
+      { "source": "/app/**/*.@(js|wasm|json|png|ttf|otf)", "headers": [{ "key": "Cache-Control", "value": "public, max-age=3600" }] },
+      { "source": "/app/index.html", "headers": [{ "key": "Cache-Control", "value": "no-cache" }] }
+    ],
+    "rewrites": [{ "source": "/app/**", "destination": "/app/index.html" }]
+  }
+}

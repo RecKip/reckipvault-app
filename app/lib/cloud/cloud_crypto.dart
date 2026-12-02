@@ -1,0 +1,57 @@
+import 'dart:convert';
+import 'dart:math';
+import 'dart:typed_data';
+
+import 'package:cryptography/cryptography.dart';
+
+/// Encryption for the cloud copy and Google Drive backups.
+///
+/// A random 256-bit data key encrypts everything (AES-256-GCM). The data key
+/// itself is stored in the cloud only "wrapped" (encrypted) with a key derived
+/// from your PIN (PBKDF2-HMAC-SHA256), so neither Firebase nor Google can read
+/// your records, and changing the PIN only re-wraps the key.
+class CloudCrypto {
+  static final _aes = AesGcm.with256bits();
+  static const iterations = 210000;
+
+  static List<int> randomBytes(int n) {
+    final r = Random.secure();
+    return List<int>.generate(n, (_) => r.nextInt(256));
+  }
+
+  static Future<SecretKey> pinKey(String pin, List<int> salt) => Pbkdf2(
+        macAlgorithm: Hmac.sha256(),
+        iterations: iterations,
+        bits: 256,
+      ).deriveKey(secretKey: SecretKey(utf8.encode(pin)), nonce: salt);
+
+  static SecretKey newDataKey() => SecretKey(randomBytes(32));
+
+  static Future<String> seal(SecretKey key, List<int> data) async {
+    final box = await _aes.encrypt(data, secretKey: key);
+    return base64Encode(box.concatenation());
+  }
+
+  /// Throws [SecretBoxAuthenticationError] when the key is wrong.
+  static Future<Uint8List> open(SecretKey key, String sealed) async {
+    final box = SecretBox.fromConcatenation(base64Decode(sealed), nonceLength: 12, macLength: 16, copy: false);
+    return Uint8List.fromList(await _aes.decrypt(box, secretKey: key));
+  }
+
+  /// Encrypts [dataKey] with the PIN. Returns (salt, wrapped).
+  static Future<(String, String)> wrap(SecretKey dataKey, String pin) async {
+    final salt = randomBytes(16);
+    final k = await pinKey(pin, salt);
+    return (base64Encode(salt), await seal(k, await dataKey.extractBytes()));
+  }
+
+  /// Null when the PIN is wrong.
+  static Future<SecretKey?> unwrap(String salt, String wrapped, String pin) async {
+    try {
+      final k = await pinKey(pin, base64Decode(salt));
+      return SecretKey(await open(k, wrapped));
+    } on SecretBoxAuthenticationError {
+      return null;
+    }
+  }
+}

@@ -122,6 +122,9 @@ class Settings extends ChangeNotifier {
     await LocalDb.meta.delete('pin_wait_until');
   }
 
+  /// Tells screens that settings changed (e.g. after a sync).
+  void reload() => notifyListeners();
+
   /// Wipes every record, file, note, card and setting on this device.
   Future<void> eraseEverything() async {
     for (final box in LocalDb.tables.values) {

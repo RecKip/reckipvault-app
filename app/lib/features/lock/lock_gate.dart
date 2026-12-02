@@ -4,6 +4,7 @@ import 'package:flutter/foundation.dart';
 import 'package:flutter/material.dart';
 import 'package:local_auth/local_auth.dart';
 
+import '../../cloud/cloud_sync.dart';
 import '../../core/settings.dart';
 import '../../core/theme.dart';
 import '../../data/repositories.dart';
@@ -239,7 +240,10 @@ class _LockScreenState extends State<_LockScreen> {
         const SizedBox(height: 28),
         FilledButton(
           style: FilledButton.styleFrom(backgroundColor: c.bad, foregroundColor: Colors.white),
-          onPressed: () => s.eraseEverything(),
+          onPressed: () async {
+            await CloudSync.instance.signOut();
+            await s.eraseEverything();
+          },
           child: const Text('Erase all data and start again'),
         ),
         const SizedBox(height: 10),
