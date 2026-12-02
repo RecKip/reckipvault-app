@@ -236,6 +236,7 @@ class _SettingsScreenState extends ConsumerState<SettingsScreen> {
                     CloudStatus.notConfigured => 'Coming soon',
                     CloudStatus.signedOut => 'Sign in to sync between devices and back up to Google Drive',
                     CloudStatus.needsPin => 'Enter your PIN to finish turning on sync',
+                    CloudStatus.needsDrive => 'Connect Google Drive to keep syncing',
                     CloudStatus.error => cloud.error ?? 'Sync problem',
                     _ => cloud.user?.email ?? 'Signed in',
                   },

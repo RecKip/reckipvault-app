@@ -38,6 +38,17 @@ class CloudCrypto {
     return Uint8List.fromList(await _aes.decrypt(box, secretKey: key));
   }
 
+  /// Raw form for files in Google Drive: nonce | ciphertext | tag.
+  static Future<Uint8List> sealBytes(SecretKey key, List<int> data) async {
+    final box = await _aes.encrypt(data, secretKey: key);
+    return Uint8List.fromList(box.concatenation());
+  }
+
+  static Future<Uint8List> openBytes(SecretKey key, List<int> sealed) async {
+    final box = SecretBox.fromConcatenation(sealed, nonceLength: 12, macLength: 16, copy: false);
+    return Uint8List.fromList(await _aes.decrypt(box, secretKey: key));
+  }
+
   /// Encrypts [dataKey] with the PIN. Returns (salt, wrapped).
   static Future<(String, String)> wrap(SecretKey dataKey, String pin) async {
     final salt = randomBytes(16);

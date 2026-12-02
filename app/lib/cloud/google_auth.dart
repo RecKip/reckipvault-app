@@ -26,32 +26,44 @@ class GoogleAuth {
       );
 
   /// A Google access token, signing in if needed. [scopes] adds permissions
-  /// (asked for once), e.g. Google Drive's app folder.
-  static Future<String> accessToken({List<String> scopes = const []}) async {
-    if (!available) throw CloudError('Google sign-in is not set up for this version of the app yet. Use email and password.');
+  /// (asked for once), e.g. Google Drive's app folder. With [interactive]
+  /// false nothing is shown: it throws `drive-reconnect` instead, so
+  /// background sync never pops up a window.
+  static Future<String> accessToken({List<String> scopes = const [], bool interactive = true}) async {
+    if (!available) throw CloudError('Google sign-in is not set up for this version of the app yet.');
     GoogleSignInAccount? account;
     try {
-      account = _client.currentUser ?? await _client.signInSilently();
+      account = _client.currentUser ?? await _client.signInSilently(suppressErrors: true);
     } catch (_) {}
-    try {
-      account ??= await _client.signIn();
-    } catch (e) {
-      final s = '$e';
-      if (s.contains('10:') || s.contains('DEVELOPER_ERROR') || s.contains('ApiException: 10')) {
-        throw CloudError("Google sign-in is not set up for this app yet (add the app's SHA-1 in Firebase → Project settings → Android app).");
+    if (account == null) {
+      if (!interactive) throw CloudError('Reconnect Google Drive to keep syncing.', code: 'drive-reconnect');
+      try {
+        account = await _client.signIn();
+      } catch (e) {
+        final s = '$e';
+        if (s.contains('10:') || s.contains('DEVELOPER_ERROR') || s.contains('ApiException: 10')) {
+          throw CloudError("Google sign-in is not set up for this app yet (add the app's SHA-1 in Firebase → Project settings → Android app).");
+        }
+        if (s.contains('popup_closed') || s.contains('canceled') || s.contains('cancelled')) {
+          throw CloudError('Google sign-in was closed before finishing.', code: 'cancelled');
+        }
+        throw CloudError('Google sign-in failed: $s');
       }
-      if (s.contains('popup_closed') || s.contains('canceled') || s.contains('cancelled')) {
-        throw CloudError('Google sign-in was closed before finishing.', code: 'cancelled');
-      }
-      throw CloudError('Google sign-in failed: $s');
+      if (account == null) throw CloudError('Google sign-in was closed before finishing.', code: 'cancelled');
     }
-    if (account == null) throw CloudError('Google sign-in was closed before finishing.', code: 'cancelled');
     if (scopes.isNotEmpty) {
-      final ok = await _client.requestScopes(scopes);
-      if (!ok) throw CloudError('Google Drive access was not allowed.', code: 'cancelled');
+      if (interactive) {
+        final ok = await _client.requestScopes(scopes);
+        if (!ok) throw CloudError('Google Drive access was not allowed.', code: 'cancelled');
+      } else if (kIsWeb && !await _client.canAccessScopes(scopes)) {
+        throw CloudError('Reconnect Google Drive to keep syncing.', code: 'drive-reconnect');
+      }
     }
     final token = (await account.authentication).accessToken;
-    if (token == null) throw CloudError('Google did not return a sign-in token.');
+    if (token == null) {
+      if (!interactive) throw CloudError('Reconnect Google Drive to keep syncing.', code: 'drive-reconnect');
+      throw CloudError('Google did not return a sign-in token.');
+    }
     return token;
   }
 

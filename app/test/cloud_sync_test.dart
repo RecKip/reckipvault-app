@@ -5,6 +5,7 @@ import 'dart:typed_data';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:hive_ce/hive.dart';
 import 'package:reckip/cloud/cloud_sync.dart';
+import 'package:reckip/cloud/drive_api.dart';
 import 'package:reckip/cloud/firebase_rest.dart';
 import 'package:reckip/cloud/merge.dart';
 import 'package:reckip/core/settings.dart';
@@ -48,6 +49,48 @@ class FakeCloud implements CloudApi {
   Future<void> deleteDoc(String path) async => docs.remove(path);
 }
 
+/// In-memory stand-in for the user's Google Drive app folder.
+class FakeDrive implements BlobStore {
+  final files = <String, (String, Uint8List)>{}; // id -> (name, bytes)
+  String email = 'alex@gmail.com';
+  bool connected = false;
+  var _n = 0;
+
+  @override
+  Future<String> connect() async {
+    connected = true;
+    return email;
+  }
+
+  @override
+  Future<String> account() async {
+    if (!connected) throw CloudError('Reconnect Google Drive to keep syncing.', code: 'drive-reconnect');
+    return email;
+  }
+
+  @override
+  Future<String> put(String name, Uint8List bytes) async {
+    final id = 'd${++_n}';
+    files[id] = (name, Uint8List.fromList(bytes));
+    return id;
+  }
+
+  @override
+  Future<Uint8List> get(String id) async {
+    final f = files[id];
+    if (f == null) throw CloudError('A file is missing in Google Drive.', code: 'drive-missing');
+    return f.$2;
+  }
+
+  @override
+  Future<String?> find(String name) async => files.entries.where((e) => e.value.$1 == name).map((e) => e.key).firstOrNull;
+
+  @override
+  Future<void> delete(String id) async => files.remove(id);
+
+  Iterable<String> named(String prefix) => files.values.map((f) => f.$1).where((n) => n.startsWith(prefix));
+}
+
 void main() {
   TestWidgetsFlutterBinding.ensureInitialized();
 
@@ -76,9 +119,11 @@ void main() {
     late Directory a, b;
     final cloud = CloudSync.instance;
     final fake = FakeCloud();
+    final drive = FakeDrive();
 
     Future<void> useDevice(Directory d) async {
       cloud.forgetInMemory();
+      drive.connected = false; // a new device hasn't connected Drive yet
       await Hive.close();
       await LocalDb.openAt(d.path);
       Settings.instance.reload();
@@ -89,6 +134,7 @@ void main() {
       b = await Directory.systemTemp.createTemp('reckip_b');
       cloud
         ..api = fake
+        ..store = drive
         ..forceConfigured = true
         ..autoSync = false;
     });
@@ -117,12 +163,17 @@ void main() {
       expect(cloud.remoteExists, isFalse);
       expect(await cloud.connect('9999'), isFalse, reason: 'must be this device\'s PIN');
       expect(await cloud.connect('1234'), isTrue);
+      expect(cloud.status, CloudStatus.needsDrive, reason: 'data lives in the user\'s Google Drive');
+      await cloud.connectDrive();
       expect(cloud.status, CloudStatus.synced, reason: cloud.error);
 
-      final everything = jsonEncode(fake.docs);
-      expect(everything.contains('Passport'), isFalse, reason: 'the cloud only holds encrypted data');
+      expect(fake.docs.keys.toList(), ['users/uid-1'], reason: 'Firestore only keeps a pointer');
+      expect(fake.docs['users/uid-1']!['driveAccount'], 'alex@gmail.com');
+      expect(drive.named('reckip-sync-').length, 1);
+      expect(drive.named('reckip-file-').length, 1);
+      final everything = jsonEncode(fake.docs) + drive.files.values.map((f) => latin1.decode(f.$2)).join();
+      expect(everything.contains('Passport'), isFalse, reason: 'only encrypted data leaves the device');
       expect(everything.contains('AB1234567'), isFalse);
-      expect(fake.docs.keys.any((k) => k.contains('/files/')), isTrue);
 
       // ---- device B: its own PIN and a person, then signs in to the same account
       await useDevice(b);
@@ -136,6 +187,12 @@ void main() {
       expect(cloud.remoteExists, isTrue);
       expect(await cloud.connect('5555'), isFalse, reason: 'needs the account\'s PIN');
       expect(await cloud.connect('1234'), isTrue);
+      expect(cloud.status, CloudStatus.needsDrive);
+      expect(cloud.driveAccountHint, 'alex@gmail.com');
+      drive.email = 'someone-else@gmail.com';
+      await expectLater(cloud.connectDrive(), throwsA(isA<CloudError>()), reason: 'must be the same Google account');
+      drive.email = 'alex@gmail.com';
+      await cloud.connectDrive();
       expect(Settings.instance.checkPin('1234'), isTrue, reason: 'the account PIN becomes this device\'s PIN');
 
       final titles = (await RecordsRepository().all()).map((r) => r.title).toSet();
@@ -159,7 +216,8 @@ void main() {
       expect(cloud.status, CloudStatus.synced, reason: cloud.error);
       expect((await RecordsRepository().all()).map((r) => r.title).toSet(), {'Library card'});
       expect(LocalDb.files.length, 0, reason: 'the deleted record\'s file is gone here too');
-      expect(fake.docs.keys.where((k) => k.contains('/files/')), isEmpty, reason: 'and from the cloud');
+      expect(drive.named('reckip-file-'), isEmpty, reason: 'and from Google Drive');
+      expect(drive.named('reckip-sync-').length, 1, reason: 'old snapshots are tidied up');
 
       // A changes the PIN; B is asked once and adopts it
       await Settings.instance.setPin('2468');
@@ -176,6 +234,7 @@ void main() {
       await cloud.deleteCloudCopy();
       expect(cloud.status, CloudStatus.signedOut);
       expect(fake.docs, isEmpty);
+      expect(drive.files, isEmpty);
       expect((await RecordsRepository().all()).length, 1);
     });
   });

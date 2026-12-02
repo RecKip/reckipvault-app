@@ -10,24 +10,34 @@ import '../core/settings.dart';
 import '../data/local_db.dart';
 import 'cloud_config.dart';
 import 'cloud_crypto.dart';
+import 'drive_api.dart';
 import 'firebase_rest.dart';
 import 'google_auth.dart';
 import 'merge.dart';
 
-enum CloudStatus { notConfigured, signedOut, needsPin, syncing, synced, error }
+enum CloudStatus { notConfigured, signedOut, needsPin, needsDrive, syncing, synced, error }
 
 /// Keeps this device and the account's encrypted cloud copy in step.
 ///
-/// Cloud layout (Firestore, RecKip's own project):
-///   users/{uid}                 gen, chunks, updatedAt, device, salt, wrapped, pinLength
-///   users/{uid}/chunks/{gen}-{n} encrypted snapshot, split into 700 kB pieces
-///   users/{uid}/files/{id}-{n}   encrypted attachment and photo bytes
+/// Where things live:
+///   Firestore users/{uid} (RecKip's project): only a pointer — gen, snapshot
+///     (Drive file id), driveAccount, updatedAt, device, salt, wrapped, pinLength
+///   The user's own Google Drive, RecKip's hidden app folder:
+///     reckip-sync-{gen}.bin   the encrypted snapshot (records, notes, settings…)
+///     reckip-file-{id}.bin    each encrypted attachment or photo
 ///
 ///  - after every local change: merge with the cloud and upload (debounced)
 ///  - every 2 minutes and when the app comes back: download changes from other devices
 class CloudSync extends ChangeNotifier with WidgetsBindingObserver {
   CloudSync._();
   static final instance = CloudSync._();
+
+  BlobStore? _store;
+  BlobStore get store => _store ??= DriveStore();
+  set store(BlobStore s) => _store = s;
+
+  /// The Google account whose Drive holds this account's data (from another device).
+  String? driveAccountHint;
 
   CloudApi? _api;
   CloudApi get api => _api ??= FirebaseRest();
@@ -54,14 +64,13 @@ class CloudSync extends ChangeNotifier with WidgetsBindingObserver {
   /// The PIN was changed on another device (sync still works; we ask once).
   bool pinChangedElsewhere = false;
 
-  /// Files over [maxFileBytes] stay on this device (and in backups).
+  /// Files over [maxFileBytes] stay on this device (and in backup files).
   int skippedFiles = 0;
 
   /// Bumped after changes from the cloud are applied here, so screens reload.
   final applied = ValueNotifier<int>(0);
 
-  static const maxFileBytes = 20 * 1024 * 1024;
-  static const _chunk = 700000;
+  static const maxFileBytes = 50 * 1024 * 1024;
   static const syncedSettings = ['user_name', 'user_email', 'user_phone', 'user_avatar', 'me_profile_id', 'deleted_categories'];
 
   SecretKey? _key;
@@ -164,7 +173,8 @@ class CloudSync extends ChangeNotifier with WidgetsBindingObserver {
   }
 
   Future<void> signInWithGoogle() async {
-    final token = await GoogleAuth.accessToken();
+    // Ask for the Drive folder at the same time, so there's one Google prompt.
+    final token = await GoogleAuth.accessToken(scopes: const [DriveApi.scope]);
     await _signedIn(await api.signInWithGoogle(token));
   }
 
@@ -179,6 +189,7 @@ class CloudSync extends ChangeNotifier with WidgetsBindingObserver {
     final head = await api.getDoc(_root);
     remoteExists = head != null;
     remotePinLength = (head?['pinLength'] as int?) ?? Settings.instance.pinLength;
+    driveAccountHint = head?['driveAccount'] as String?;
     _set(CloudStatus.needsPin);
   }
 
@@ -210,10 +221,34 @@ class CloudSync extends ChangeNotifier with WidgetsBindingObserver {
     await LocalDb.meta.delete('sync_state');
     _key = key;
     pinChangedElsewhere = false;
+    driveAccountHint = head?['driveAccount'] as String?;
     _begin();
+    try {
+      await _checkDrive(await store.account());
+    } on CloudError catch (e) {
+      _set(CloudStatus.needsDrive, e.code == 'drive-reconnect' ? null : e.message);
+      return true;
+    }
     await syncNow();
     return true;
   }
+
+  /// Connects the user's Google Drive, where the encrypted data is kept.
+  Future<void> connectDrive() async {
+    final email = await store.connect();
+    await _checkDrive(email);
+    await syncNow();
+  }
+
+  Future<void> _checkDrive(String email) async {
+    final want = driveAccountHint ?? _m('drive_account');
+    if (want != null && want.isNotEmpty && want.toLowerCase() != email.toLowerCase()) {
+      throw CloudError('Your RecKip data is in the Google Drive of $want. Connect that Google account.', code: 'drive-account');
+    }
+    await LocalDb.meta.put('drive_account', email);
+  }
+
+  String? get driveAccount => _m('drive_account');
 
   /// After the PIN was changed on another device: confirm the new PIN so
   /// every device uses the same one. Returns false for a wrong PIN.
@@ -244,7 +279,7 @@ class CloudSync extends ChangeNotifier with WidgetsBindingObserver {
   }
 
   Future<void> _forgetKeys() async {
-    for (final k in ['cloud_user', 'cloud_key', 'cloud_salt', 'cloud_wrapped', 'sync_state']) {
+    for (final k in ['cloud_user', 'cloud_key', 'cloud_salt', 'cloud_wrapped', 'sync_state', 'drive_account', 'drive_ids']) {
       await LocalDb.meta.delete(k);
     }
   }
@@ -266,6 +301,7 @@ class CloudSync extends ChangeNotifier with WidgetsBindingObserver {
     _resumed = false;
     remoteExists = false;
     pinChangedElsewhere = false;
+    driveAccountHint = null;
     lastSync = null;
     _set(configured ? CloudStatus.signedOut : CloudStatus.notConfigured);
   }
@@ -275,15 +311,16 @@ class CloudSync extends ChangeNotifier with WidgetsBindingObserver {
     await _queue(() async {
       final head = await api.getDoc(_root);
       if (head != null) {
-        try {
-          final remote = await _download(head);
-          for (final f in remote.files.entries) {
-            await _deleteFile(f.key, f.value);
-          }
-        } catch (_) {}
-        for (var i = 0; i < (head['chunks'] as int? ?? 0); i++) {
-          await api.deleteDoc('$_root/chunks/${head['gen']}-$i');
+        if (head['storage'] == 'drive') {
+          try {
+            final remote = await _download(head);
+            for (final k in remote.files.keys) {
+              await _deleteFile(k);
+            }
+          } catch (_) {}
+          if (head['snapshot'] != null) await store.delete('${head['snapshot']}');
         }
+        await _deleteLegacyChunks(head);
         await api.deleteDoc(_root);
       }
     });
@@ -319,7 +356,9 @@ class CloudSync extends ChangeNotifier with WidgetsBindingObserver {
       Snapshot merged;
       Map<String, int> remoteFiles;
       Snapshot? remote;
-      if (head == null) {
+      // A copy made before data moved to Google Drive is replaced by this device's.
+      final legacy = head != null && head['storage'] != 'drive';
+      if (head == null || legacy) {
         merged = local;
         remoteFiles = {};
       } else if (head['gen'] == st.$3 && !base.isEmpty) {
@@ -343,7 +382,7 @@ class CloudSync extends ChangeNotifier with WidgetsBindingObserver {
 
       final changedHere = await _apply(local, merged, remoteFiles);
       final fp = merged.fingerprint();
-      final push = head == null || (remote != null ? !remote.fingerprint().sameAs(fp) : !base.sameAs(fp));
+      final push = head == null || legacy || (remote != null ? !remote.fingerprint().sameAs(fp) : !base.sameAs(fp));
       var gen = '${head?['gen'] ?? ''}';
       if (push) gen = await _upload(merged, head, remoteFiles);
 
@@ -360,6 +399,10 @@ class CloudSync extends ChangeNotifier with WidgetsBindingObserver {
       }
       _set(CloudStatus.synced);
     } on CloudError catch (e) {
+      if (e.code == 'drive-reconnect' || e.code == 'drive-account') {
+        _set(CloudStatus.needsDrive, e.code == 'drive-account' ? e.message : null);
+        return;
+      }
       if (const {'INVALID_REFRESH_TOKEN', 'TOKEN_EXPIRED', 'USER_NOT_FOUND', 'USER_DISABLED'}.contains(e.code)) {
         await _reset();
         _set(CloudStatus.signedOut, 'Please sign in again.');
@@ -453,7 +496,7 @@ class CloudSync extends ChangeNotifier with WidgetsBindingObserver {
       final sizes = _sizes;
       for (final f in merged.files.entries) {
         if (local.files.containsKey(f.key)) continue;
-        final bytes = await _downloadFile(f.key, remoteFiles[f.key] ?? f.value);
+        final bytes = await _downloadFile(f.key);
         await LocalDb.files.put(f.key, bytes);
         sizes[f.key] = bytes.length;
         changed = true;
@@ -474,82 +517,92 @@ class CloudSync extends ChangeNotifier with WidgetsBindingObserver {
   }
 
   // ------------------------------------------------------------ cloud I/O
-  static List<String> _split(String s) =>
-      [for (var i = 0; i < s.length || i == 0; i += _chunk) s.substring(i, i + _chunk > s.length ? s.length : i + _chunk)];
+  static String _fileId(String key) => sha256.convert(utf8.encode(key)).toString().substring(0, 32);
+  static String _fileName(String key) => 'reckip-file-${_fileId(key)}.bin';
 
-  static int _pieces(int size) {
-    final sealedLen = 4 * ((size + 28 + 2) ~/ 3);
-    return sealedLen == 0 ? 1 : (sealedLen + _chunk - 1) ~/ _chunk;
+  Map<String, String> get _driveIds => Map<String, String>.from(jsonDecode(_m('drive_ids') ?? '{}') as Map);
+  Future<void> _saveDriveIds(Map<String, String> ids) => LocalDb.meta.put('drive_ids', jsonEncode(ids));
+
+  Future<String?> _driveId(String key) async {
+    final ids = _driveIds;
+    final cached = ids[_fileId(key)];
+    if (cached != null) return cached;
+    final found = await store.find(_fileName(key));
+    if (found != null) await _saveDriveIds(ids..[_fileId(key)] = found);
+    return found;
   }
 
-  static String _fileId(String key) => sha256.convert(utf8.encode(key)).toString().substring(0, 32);
-
   Future<Snapshot> _download(Map<String, dynamic> head) async {
-    final buf = StringBuffer();
-    for (var i = 0; i < (head['chunks'] as int); i++) {
-      final d = await api.getDoc('$_root/chunks/${head['gen']}-$i');
-      if (d == null) throw CloudError('The cloud copy changed while reading it. Trying again shortly.');
-      buf.write(d['s']);
+    final Uint8List sealed;
+    try {
+      sealed = await store.get('${head['snapshot']}');
+    } on CloudError catch (e) {
+      if (e.code == 'drive-missing') throw CloudError('The synced copy changed while reading it. Trying again shortly.');
+      rethrow;
     }
-    final json = utf8.decode(await CloudCrypto.open(_key!, buf.toString()));
+    final json = utf8.decode(await CloudCrypto.openBytes(_key!, sealed));
     return Snapshot.fromJson(Map<String, dynamic>.from(jsonDecode(json) as Map));
   }
 
-  Future<Uint8List> _downloadFile(String key, int size) async {
-    final id = _fileId(key);
-    final buf = StringBuffer();
-    for (var i = 0; i < _pieces(size); i++) {
-      final d = await api.getDoc('$_root/files/$id-$i');
-      if (d == null) throw CloudError('A file is missing in the cloud copy. Trying again shortly.');
-      buf.write(d['s']);
-    }
-    return CloudCrypto.open(_key!, buf.toString());
+  Future<Uint8List> _downloadFile(String key) async {
+    final id = await _driveId(key);
+    if (id == null) throw CloudError('A file is missing in Google Drive. Trying again shortly.');
+    return CloudCrypto.openBytes(_key!, await store.get(id));
   }
 
-  Future<void> _deleteFile(String key, int size) async {
-    final id = _fileId(key);
-    for (var i = 0; i < _pieces(size); i++) {
-      await api.deleteDoc('$_root/files/$id-$i');
+  Future<void> _deleteFile(String key) async {
+    final id = await _driveId(key);
+    if (id != null) await store.delete(id);
+    await _saveDriveIds(_driveIds..remove(_fileId(key)));
+  }
+
+  Future<void> _deleteLegacyChunks(Map<String, dynamic> head) async {
+    for (var i = 0; i < (head['chunks'] as int? ?? 0); i++) {
+      await api.deleteDoc('$_root/chunks/${head['gen']}-$i');
     }
   }
 
   Future<String> _upload(Snapshot merged, Map<String, dynamic>? head, Map<String, int> remoteFiles) async {
-    // 1. files the cloud doesn't have yet
-    for (final f in merged.files.entries) {
-      if (remoteFiles.containsKey(f.key)) continue;
-      final bytes = await LocalDb.files.get(f.key);
+    // 1. files the Drive copy doesn't have yet
+    final ids = _driveIds;
+    for (final f in merged.files.keys) {
+      if (remoteFiles.containsKey(f)) continue;
+      final bytes = await LocalDb.files.get(f);
       if (bytes == null) continue;
-      final pieces = _split(await CloudCrypto.seal(_key!, bytes));
-      final id = _fileId(f.key);
-      for (var i = 0; i < pieces.length; i++) {
-        await api.setDoc('$_root/files/$id-$i', {'s': pieces[i]});
-      }
+      ids[_fileId(f)] = await store.put(_fileName(f), await CloudCrypto.sealBytes(_key!, bytes));
+      await _saveDriveIds(ids);
     }
-    // 2. the snapshot, under a new generation so readers never see half of it
-    final gen = base64Url.encode(CloudCrypto.randomBytes(6));
-    final pieces = _split(await CloudCrypto.seal(_key!, utf8.encode(jsonEncode(merged.toJson()))));
-    for (var i = 0; i < pieces.length; i++) {
-      await api.setDoc('$_root/chunks/$gen-$i', {'s': pieces[i]});
-    }
+    // 2. the snapshot, as a new file so readers never see half of it
+    final gen = base64Url.encode(CloudCrypto.randomBytes(6)).replaceAll('=', '');
+    final snapshotId = await store.put(
+      'reckip-sync-$gen.bin',
+      await CloudCrypto.sealBytes(_key!, utf8.encode(jsonEncode(merged.toJson()))),
+    );
     // 3. point the account at it (keeping the account's current PIN wrap)
     await api.setDoc(_root, {
-      'v': 1,
+      'v': 2,
+      'storage': 'drive',
       'gen': gen,
-      'chunks': pieces.length,
+      'snapshot': snapshotId,
+      'driveAccount': _m('drive_account') ?? '',
       'updatedAt': DateTime.now().millisecondsSinceEpoch,
       'device': _deviceId(),
       'salt': head?['salt'] ?? _m('cloud_salt'),
       'wrapped': head?['wrapped'] ?? _m('cloud_wrapped'),
       'pinLength': head?['pinLength'] ?? Settings.instance.pinLength,
     });
-    // 4. tidy up the old generation and files no longer used
+    // 4. tidy up the previous snapshot and files no longer used
     if (head != null) {
-      for (var i = 0; i < (head['chunks'] as int? ?? 0); i++) {
-        await api.deleteDoc('$_root/chunks/${head['gen']}-$i');
+      if (head['storage'] == 'drive' && head['snapshot'] != null) {
+        try {
+          await store.delete('${head['snapshot']}');
+        } catch (_) {}
+      } else {
+        await _deleteLegacyChunks(head);
       }
     }
-    for (final f in remoteFiles.entries) {
-      if (!merged.files.containsKey(f.key)) await _deleteFile(f.key, f.value);
+    for (final f in remoteFiles.keys) {
+      if (!merged.files.containsKey(f)) await _deleteFile(f);
     }
     return gen;
   }

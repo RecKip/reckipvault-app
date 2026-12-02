@@ -2,7 +2,7 @@
 
 One Flutter codebase that runs as a website and as Android and iPhone apps. Same delivery setup as Ledgerly and PassKey Vault: GitHub Actions builds an Android APK release, an unsigned iPhone build, and deploys the website plus the web app to GitHub Pages.
 
-**Storage:** everything is stored **on the device** (Hive files on phones, IndexedDB on the web). An account is optional: signing in turns on **encrypted sync** between devices and **Google Drive backups**, through RecKip's own Firebase project (managed the same way as Ledgerly and PassKey Vault).
+**Storage:** everything is stored **on the device** (Hive files on phones, IndexedDB on the web). An account is optional: signing in turns on **encrypted sync** between devices. The synced data lives in **each user's own Google Drive** (RecKip's private app folder); RecKip's Firebase project only handles sign-in and a small pointer.
 
 ## Features
 - **Design**: same look as PassKey Vault and Ledgerly: cool grey page, white cards, Space Grotesk + Inter (bundled), light / dark / match-device themes, bottom tabs on phones and a sidebar on wide screens. Tabs: Home, Reminders, Notes, Settings.
@@ -30,7 +30,8 @@ RecKip has its **own Firebase project, `reckip-22a1f`** ([console](https://conso
 | What | Where |
 |---|---|
 | Sign-in (email/password, Google) | Firebase Authentication (called over its REST API, so the same code runs on Android, iPhone and web) |
-| Encrypted copy for sync | Firestore `users/{uid}` + `users/{uid}/chunks/{gen}-{n}` + `users/{uid}/files/{id}-{n}` |
+| Pointer for sync | Firestore `users/{uid}`: Drive file id of the latest copy, Google account of that Drive, PIN-wrapped key. No records or files |
+| Synced data (records, notes, settings, files) | **the user's own Google Drive**, RecKip's hidden app folder: `reckip-sync-{gen}.bin` (encrypted snapshot) and `reckip-file-{id}.bin` (each encrypted attachment) |
 | Google Drive backups | the Drive app folder, files named `reckip-backup-*` (newest 10 kept) |
 | Website contact form | Firestore `feedback` |
 | Website + web app | GitHub Pages (like Ledgerly and PassKey Vault); also Firebase Hosting at `https://reckip-22a1f.web.app` if the `FIREBASE_SERVICE_ACCOUNT` secret is added |
@@ -39,7 +40,7 @@ Config: `app/lib/cloud/cloud_config.dart` (public identifiers only; access is co
 
 **Encryption.** A random 256-bit data key encrypts everything with AES-256-GCM on the device. The cloud only stores that key wrapped with your PIN (PBKDF2-HMAC-SHA256, 210,000 rounds). Changing the PIN re-wraps the key; other devices keep syncing and ask for the new PIN once. A new device signs in, enters the account's PIN, and that PIN becomes its PIN too.
 
-**Sync.** Three-way merge by row (`app/lib/cloud/merge.dart`): a change on one side wins; if both sides changed a row the newer `updated_at` wins; an edit beats a delete. Changes upload 4 s after you stop editing; other devices check every 2 minutes and when the app comes back to the foreground. Files over 20 MB stay on the device (they're still in backups).
+**Sync.** Three-way merge by row (`app/lib/cloud/merge.dart`): a change on one side wins; if both sides changed a row the newer `updated_at` wins; an edit beats a delete. Changes upload 4 s after you stop editing; other devices check every 2 minutes and when the app comes back to the foreground. Every device must connect the same Google account's Drive (the app checks). Email users sign in with email and connect Google Drive once; Google users grant Drive at sign-in. On the web, Google gives the app a 1-hour Drive permission, so after reloading the page the web app may ask you to tap **Reconnect Google Drive**.
 
 ### Setup (done)
 1. **Firestore rules** (published; same as `firestore.rules`): each user reads and writes only `users/{uid}` and below; `feedback` is create-only with field checks; everything else is denied.

@@ -16,11 +16,11 @@
     <h3>Where your data is stored</h3>
     <p>On Android and iPhone, in the app's private storage on the phone. On the web, in your browser's storage for this site. People, records, attached photos and documents, notes, reminders and business cards all stay there.</p>
     <h3>If you sign in to sync</h3>
-    <p>Your account (email, or your Google account) is handled by Google Firebase Authentication. Before anything is uploaded, RecKip encrypts it on your device with AES-256-GCM, using a key that is itself locked with your PIN. The encrypted copy is stored in Google Cloud Firestore. Neither we nor Google can read your records, files or notes, and we can't recover them without your PIN.</p>
+    <p>Your account (email, or your Google account) is handled by Google Firebase Authentication. Your synced records, notes and files are stored in <strong>your own Google Drive</strong>, in a private folder only RecKip can see. Before anything is uploaded, RecKip encrypts it on your device with AES-256-GCM, using a key that is itself locked with your PIN. Our server (Google Cloud Firestore) keeps only your account, that locked key and a pointer to the latest copy in your Drive: no records or files. Neither we nor Google can read your data, and we can't recover it without your PIN.</p>
     <h3>Google Drive backups</h3>
-    <p>If you choose to back up to Google Drive, RecKip asks for access only to its own hidden app folder in your Drive. Backups there are encrypted the same way. RecKip can't see your other Drive files.</p>
+    <p>RecKip asks for access only to its own hidden app folder in your Drive, for syncing and backups. Everything there is encrypted. RecKip can't see your other Drive files, and removing RecKip's access in your Google account settings stops it.</p>
     <h3>What we collect</h3>
-    <p>No analytics and no tracking. Without an account, the app sends nothing anywhere. With an account, the only things stored are your sign-in email and the encrypted copy described above. Messages you send through the website's contact form are stored so we can read and answer them.</p>
+    <p>No analytics and no tracking. Without an account, the app sends nothing anywhere. With an account, the only things we store are your sign-in email and the pointer described above; your data is in your own Drive. Messages you send through the website's contact form are stored so we can read and answer them.</p>
     <h3>Reminders</h3>
     <p>Reminders are scheduled by your phone's own notification system.</p>
     <h3>Backup files</h3>

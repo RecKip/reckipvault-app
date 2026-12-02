@@ -58,6 +58,7 @@ class AccountScreen extends ConsumerWidget {
           CloudStatus.notConfigured => const _NotConfigured(),
           CloudStatus.signedOut => const _SignIn(),
           CloudStatus.needsPin => const _PinStep(),
+          CloudStatus.needsDrive => const _DriveStep(),
           _ => const _Connected(),
         },
       ),
@@ -85,7 +86,7 @@ class _Intro extends StatelessWidget {
       Text('Keep RecKip on all your devices', style: Theme.of(context).textTheme.titleLarge),
       point(Icons.devices_rounded, 'Your records, files, notes and cards on your phone, tablet and the web app.'),
       point(Icons.lock_rounded, 'Encrypted with your PIN before it leaves this device. Nobody else can read it, not even us.'),
-      point(Icons.add_to_drive_rounded, 'Back up to your own Google Drive and restore on any device.'),
+      point(Icons.add_to_drive_rounded, 'Stored in your own Google Drive, in a private RecKip folder. You keep your data.'),
     ]);
   }
 }
@@ -323,6 +324,83 @@ class _PinStepState extends State<_PinStep> {
   }
 }
 
+// ---------------------------------------------------------------- Drive
+class _DriveStep extends StatefulWidget {
+  const _DriveStep();
+
+  @override
+  State<_DriveStep> createState() => _DriveStepState();
+}
+
+class _DriveStepState extends State<_DriveStep> {
+  bool _busy = false;
+  String? _error = CloudSync.instance.error;
+
+  Future<void> _connect() async {
+    setState(() {
+      _busy = true;
+      _error = null;
+    });
+    try {
+      await CloudSync.instance.connectDrive();
+    } on CloudError catch (e) {
+      if (e.code != 'cancelled' && mounted) setState(() => _error = e.message);
+    } catch (e) {
+      if (mounted) setState(() => _error = '$e');
+    } finally {
+      if (mounted) setState(() => _busy = false);
+    }
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final c = context.c;
+    final cloud = CloudSync.instance;
+    final hint = cloud.driveAccountHint ?? cloud.driveAccount;
+    final again = cloud.driveAccount != null;
+    return PageBody(children: [
+      Center(
+        child: ConstrainedBox(
+          constraints: const BoxConstraints(maxWidth: 440),
+          child: Column(children: [
+            const SizedBox(height: 8),
+            const IconTile(icon: Icons.add_to_drive_rounded, size: 56),
+            const SizedBox(height: 16),
+            Text(again ? 'Reconnect Google Drive' : 'Connect Google Drive', style: Theme.of(context).textTheme.titleLarge),
+            const SizedBox(height: 8),
+            Text(
+              'RecKip keeps your records, notes and files in a private RecKip folder in your own Google Drive, '
+              'encrypted with your PIN. Only RecKip can see that folder, and only your devices can open what\'s in it.',
+              textAlign: TextAlign.center,
+              style: TextStyle(color: c.muted, height: 1.45),
+            ),
+            if (hint != null && hint.isNotEmpty) ...[
+              const SizedBox(height: 10),
+              Text('Use the Google account $hint.', textAlign: TextAlign.center, style: const TextStyle(fontWeight: FontWeight.w600)),
+            ],
+            if (_error != null) Padding(padding: const EdgeInsets.only(top: 12), child: Text(_error!, textAlign: TextAlign.center, style: TextStyle(color: c.bad))),
+            const SizedBox(height: 22),
+            FilledButton.icon(
+              onPressed: _busy || !GoogleAuth.available ? null : _connect,
+              icon: _busy
+                  ? const SizedBox(width: 18, height: 18, child: CircularProgressIndicator(strokeWidth: 2.4))
+                  : const Icon(Icons.add_to_drive_rounded),
+              label: Text(again ? 'Reconnect Google Drive' : 'Connect Google Drive'),
+            ),
+            if (!GoogleAuth.available)
+              Padding(
+                padding: const EdgeInsets.only(top: 10),
+                child: Text('Google sign-in is not available in this version of the app.', style: TextStyle(color: c.muted)),
+              ),
+            const SizedBox(height: 12),
+            TextButton(onPressed: _busy ? null : cloud.signOut, child: const Text('Sign out')),
+          ]),
+        ),
+      ),
+    ]);
+  }
+}
+
 // ---------------------------------------------------------------- signed in
 class _Connected extends ConsumerStatefulWidget {
   const _Connected();
@@ -460,6 +538,11 @@ class _ConnectedState extends ConsumerState<_Connected> {
           subtitle: u?.provider == 'google.com' ? 'Signed in with Google' : 'Signed in with email',
         ),
         AppRow(
+          leading: const IconTile(icon: Icons.add_to_drive_rounded, size: 34),
+          title: 'Stored in Google Drive',
+          subtitle: '${cloud.driveAccount ?? ''}  ·  private RecKip folder, encrypted',
+        ),
+        AppRow(
           leading: IconTile(icon: icon, size: 34, color: fg),
           title: title,
           subtitle: sub,
@@ -482,14 +565,14 @@ class _ConnectedState extends ConsumerState<_Connected> {
         Padding(
           padding: const EdgeInsets.fromLTRB(4, 10, 4, 0),
           child: Text(
-            '${cloud.skippedFiles} ${cloud.skippedFiles == 1 ? 'file is' : 'files are'} over 20 MB and stay on this device only '
-            '(they are still in your backups).',
+            '${cloud.skippedFiles} ${cloud.skippedFiles == 1 ? 'file is' : 'files are'} over 50 MB and stay on this device only '
+            '(they are still in your backup files).',
             style: TextStyle(color: c.muted, fontSize: 13),
           ),
         ),
       Padding(
         padding: const EdgeInsets.fromLTRB(4, 10, 4, 0),
-        child: Text('Changes sync automatically. Everything is encrypted with your PIN before upload.',
+        child: Text('Changes sync automatically through your Google Drive. Everything is encrypted with your PIN before upload.',
             style: TextStyle(color: c.muted, fontSize: 13)),
       ),
       const SectionLabel('Google Drive backups'),

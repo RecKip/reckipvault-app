@@ -9,7 +9,7 @@ import '../data/backup.dart';
 import 'cloud_crypto.dart';
 import 'cloud_sync.dart';
 import 'firebase_rest.dart';
-import 'google_auth.dart';
+import 'drive_api.dart';
 
 class DriveFile {
   DriveFile(this.id, this.name, this.created, this.size);
@@ -23,37 +23,11 @@ class DriveFile {
 /// Each file holds the backup encrypted with your account's key, plus that
 /// key wrapped with your PIN, so it can be restored on any device.
 class DriveBackups {
-  static const scope = 'https://www.googleapis.com/auth/drive.appdata';
   static const prefix = 'reckip-backup-';
   static const keep = 10;
-  static String? _token;
-  static DateTime _tokenUntil = DateTime(0);
 
-  static Future<String> _auth() async {
-    if (_token != null && DateTime.now().isBefore(_tokenUntil)) return _token!;
-    _token = await GoogleAuth.accessToken(scopes: const [scope]);
-    _tokenUntil = DateTime.now().add(const Duration(minutes: 50));
-    return _token!;
-  }
-
-  static Future<http.Response> _call(String method, String path, {Map<String, String>? headers, List<int>? body}) async {
-    final req = http.Request(method, Uri.parse('https://www.googleapis.com$path'))
-      ..headers.addAll({'Authorization': 'Bearer ${await _auth()}', ...?headers});
-    if (body != null) req.bodyBytes = body;
-    final http.Response r;
-    try {
-      r = await http.Response.fromStream(await req.send());
-    } catch (_) {
-      throw CloudError("Can't reach Google Drive. Check your internet connection.");
-    }
-    if (r.statusCode == 401) _token = null;
-    if (r.statusCode >= 400) {
-      throw CloudError(r.statusCode == 403
-          ? 'Google Drive refused access. Make sure the Google Drive API is turned on for the RecKip project.'
-          : 'Google Drive error (${r.statusCode}).');
-    }
-    return r;
-  }
+  static Future<http.Response> _call(String method, String path, {Map<String, String>? headers, List<int>? body}) =>
+      DriveApi.call(method, path, headers: headers, body: body, interactive: true);
 
   static Future<List<DriveFile>> list() async {
     final q = Uri.encodeQueryComponent("name contains '$prefix' and trashed = false");
