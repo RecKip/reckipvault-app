@@ -14,7 +14,7 @@ class CloudConfig {
   static const webClientId = '';
 
   /// iOS app → GoogleService-Info.plist → CLIENT_ID (Google sign-in on iPhone)
-  static const iosClientId = '';
+  static const iosClientId = '531210885808-93ja0qrpck0je014r6bdmndk12g53b5g.apps.googleusercontent.com';
 
   /// Firestore collection for each account's encrypted copy.
   static const collection = 'reckip';
