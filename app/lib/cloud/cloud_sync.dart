@@ -19,9 +19,9 @@ enum CloudStatus { notConfigured, signedOut, needsPin, syncing, synced, error }
 /// Keeps this device and the account's encrypted cloud copy in step.
 ///
 /// Cloud layout (Firestore, RecKip's own project):
-///   reckip/{uid}                 gen, chunks, updatedAt, device, salt, wrapped, pinLength
-///   reckip/{uid}/chunks/{gen}-{n} encrypted snapshot, split into 700 kB pieces
-///   reckip/{uid}/files/{id}-{n}   encrypted attachment and photo bytes
+///   users/{uid}                 gen, chunks, updatedAt, device, salt, wrapped, pinLength
+///   users/{uid}/chunks/{gen}-{n} encrypted snapshot, split into 700 kB pieces
+///   users/{uid}/files/{id}-{n}   encrypted attachment and photo bytes
 ///
 ///  - after every local change: merge with the cloud and upload (debounced)
 ///  - every 2 minutes and when the app comes back: download changes from other devices

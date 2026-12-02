@@ -17,7 +17,7 @@ class CloudConfig {
   static const iosClientId = '531210885808-93ja0qrpck0je014r6bdmndk12g53b5g.apps.googleusercontent.com';
 
   /// Firestore collection for each account's encrypted copy.
-  static const collection = 'reckip';
+  static const collection = 'users';
 
   static bool get ready => apiKey.isNotEmpty && projectId.isNotEmpty;
 }

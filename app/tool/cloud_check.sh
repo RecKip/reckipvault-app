@@ -30,18 +30,18 @@ code=$(call -X POST "$AUTH:createAuthUri?key=$KEY" -H 'Content-Type: application
 if [ "$code" = 200 ] && [ -n "$(j "d.get('authUri','')")" ]; then ok "Google sign-in is turned on"; else bad "Google sign-in" "$(cat /tmp/out.json)"; fi
 
 if [ -n "$TOKEN" ]; then
-  code=$(call -X PATCH "$DOCS/reckip/$UID_" -H "Authorization: Bearer $TOKEN" -H 'Content-Type: application/json' \
+  code=$(call -X PATCH "$DOCS/users/$UID_" -H "Authorization: Bearer $TOKEN" -H 'Content-Type: application/json' \
     -d '{"fields":{"check":{"stringValue":"ok"}}}')
   if [ "$code" = 200 ]; then ok "Firestore exists and an account can write its own copy"; else bad "Firestore write to own copy (database created? rules published?)" "$(cat /tmp/out.json)"; fi
-  code=$(call "$DOCS/reckip/$UID_" -H "Authorization: Bearer $TOKEN")
+  code=$(call "$DOCS/users/$UID_" -H "Authorization: Bearer $TOKEN")
   [ "$code" = 200 ] && ok "An account can read its own copy" || bad "Read own copy" "$(cat /tmp/out.json)"
-  code=$(call -X PATCH "$DOCS/reckip/someone-else" -H "Authorization: Bearer $TOKEN" -H 'Content-Type: application/json' \
+  code=$(call -X PATCH "$DOCS/users/someone-else" -H "Authorization: Bearer $TOKEN" -H 'Content-Type: application/json' \
     -d '{"fields":{"check":{"stringValue":"x"}}}')
   [ "$code" = 403 ] && ok "Rules block writing another account's copy" || bad "Rules should block other accounts (got $code). Paste firestore.rules into Firestore → Rules" "$(cat /tmp/out.json)"
   code=$(call -X PATCH "$DOCS/other/test" -H "Authorization: Bearer $TOKEN" -H 'Content-Type: application/json' \
     -d '{"fields":{"check":{"stringValue":"x"}}}')
   [ "$code" = 403 ] && ok "Rules block everything else" || bad "Rules should block other collections (got $code)" "$(cat /tmp/out.json)"
-  call -X DELETE "$DOCS/reckip/$UID_" -H "Authorization: Bearer $TOKEN" >/dev/null
+  call -X DELETE "$DOCS/users/$UID_" -H "Authorization: Bearer $TOKEN" >/dev/null
 fi
 
 code=$(call -X POST "$DOCS/feedback?key=$KEY" -H 'Content-Type: application/json' -d "{\"fields\":{
