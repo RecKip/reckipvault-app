@@ -10,7 +10,8 @@ One Flutter codebase that runs as a website and as Android and iPhone apps. Same
 - **Settings**: your profile, change PIN, biometrics, auto-lock, lock now, appearance, reminder time, back up and restore, erase all data.
 - **Home is about you**: your records, key documents, reminders and business cards; RecKip keeps a "me" profile automatically. Global search (people, records and their details, notes) at the top.
 - **Profiles tab**: family members and **groups** (Home, Family, Business, Vehicle, Property) with members, for shared records like utility bills, deeds and home insurance. Profile pictures for everyone.
-- **Share a profile** as a `.reckip` file: choose records and whether to include profile details, sensitive details (numbers, passwords), files, notes and photo; optional password encrypts it (PBKDF2 + AES-256-GCM). The other person imports it as a "Shared by …" profile; a newer file replaces the old copy. No server involved.
+- **Share a profile live** with another RecKip user by **username** (Share profile → Share with a RecKip user). Per person: **View only** (optionally without sensitive details) or **Can edit**, changeable any time. They always see your latest changes; editors' changes sync back. Files up to 10 MB are included. **Settings → Sharing** lists what you share (and with whom) and what's shared with you. End-to-end encrypted: each account has an X25519 key pair; the share key is wrapped for the two people only.
+- **Share a profile as a file** (`.reckip`), one-time: choose records and whether to include profile details, sensitive details (numbers, passwords), files, notes and photo; optional password encrypts it (PBKDF2 + AES-256-GCM). The other person imports it as a "Shared by …" profile; a newer file replaces the old copy. No server involved.
 - **Records** in 24 categories (Identity, Email accounts, Logins and passwords, Wi-Fi networks, Bank accounts, Bank cards, Phone numbers, Utility bills, Subscriptions, Medical, Driving, Vehicle, Family, Insurance, Travel, Education, Employment, Property, Warranties, Legal, Memberships and loyalty, Tax, Pets, Other); each category's date means the right thing (card expiry, next due date, next renewal, filing deadline), each with its own fields, so a passport asks for its number and a lab report for the doctor. Issue and expiry dates. Sensitive numbers are masked until you tap to reveal.
 - **Manage record types** (Settings → Record types, or **Manage** on the record form): create, rename, delete and drag to reorder types; set the icon, colour, what the date means, and the fields (text, long text, number, date, choice list, hidden, phone), which can be reordered too. Deleting a type moves its records to "Other"; deleted built-in types can be restored. Custom types are included in backups and share files.
 - **Scan documents** (Android and iPhone): the phone's own scanner (Google ML Kit / Apple VisionKit) finds the page edges, crops and straightens, takes several pages, and saves them as one PDF on the record.
@@ -21,7 +22,7 @@ One Flutter codebase that runs as a website and as Android and iPhone apps. Same
 - **Notes**: private or about a person, pin, colour, search, optional reminder date and time.
 - **Business cards**: designer with live preview, logo, colours; share as QR code (scans into Contacts), .vcf contact file or image.
 - **Back up and restore**: one JSON file with every record and attachment; restore by adding to or replacing what's on the device.
-- **Lock**: Face ID / fingerprint on phones after 60 s in the background.
+- **Lock**: Face ID / fingerprint on phones after 60 s in the background. On Android the app asks for the fingerprint sensor (a strong biometric) when one is set up, so phones that also have face unlock don't offer only face.
 
 ## Firebase (own project)
 
@@ -33,6 +34,8 @@ RecKip has its **own Firebase project, `reckip-22a1f`** ([console](https://conso
 | Pointer for sync | Firestore `users/{uid}`: Drive file id of the latest copy, Google account of that Drive, PIN-wrapped key. No records or files |
 | Synced data (records, notes, settings, files) | **the user's own Google Drive**, RecKip's hidden app folder: `reckip-sync-{gen}.bin` (encrypted snapshot) and `reckip-file-{id}.bin` (each encrypted attachment) |
 | Google Drive backups | the Drive app folder, files named `reckip-backup-*` (newest 10 kept) |
+| Usernames | Firestore `usernames/{name}`: uid and public key (claim once, can't be changed) |
+| Live shares | Firestore `shares/{id}` (one per profile and person; readers = the two of them), with `chunks/` and `files/` (up to 10 MB each), all encrypted with a key only those two can derive |
 | Website contact form | Firestore `feedback` |
 | Website + web app | GitHub Pages (like Ledgerly and PassKey Vault); also Firebase Hosting at `https://reckip-22a1f.web.app` if the `FIREBASE_SERVICE_ACCOUNT` secret is added |
 
@@ -43,7 +46,7 @@ Config: `app/lib/cloud/cloud_config.dart` (public identifiers only; access is co
 **Sync.** Three-way merge by row (`app/lib/cloud/merge.dart`): a change on one side wins; if both sides changed a row the newer `updated_at` wins; an edit beats a delete. Changes upload 4 s after you stop editing; other devices check every 2 minutes and when the app comes back to the foreground. Every device must connect the same Google account's Drive (the app checks). Email users sign in with email and connect Google Drive once; Google users grant Drive at sign-in. On the web, Google gives the app a 1-hour Drive permission, so after reloading the page the web app may ask you to tap **Reconnect Google Drive**.
 
 ### Setup (done)
-1. **Firestore rules** (published; same as `firestore.rules`): each user reads and writes only `users/{uid}` and below; `feedback` is create-only with field checks; everything else is denied.
+1. **Firestore rules** (`firestore.rules`): each user reads and writes only `users/{uid}` and below; `usernames` can be looked up by signed-in users and claimed once; a `shares` document is visible only to its two people, managed by the owner, and an editor may only update its content; `feedback` is create-only with field checks; everything else is denied.
 2. **Authentication**: Email/Password and Google providers enabled; `fahadrazacc.github.io` added to authorized domains. Google Drive API enabled (sync storage and backups). The web OAuth client allows `https://fahadrazacc.github.io`, `https://reckip-22a1f.firebaseapp.com` and `http://localhost`.
 3. **Android app** `app.reckip` registered with SHA-1 `7A:46:72:BA:34:D6:FF:66:A8:66:47:23:CC:D6:7D:A9:06:41:9A:10` (the committed test key). Add the Play Store key's SHA-1 there too when you publish.
 4. **iPhone app** `app.reckip` registered; its client ID is in the config, and the build adds the Google sign-in URL scheme.
