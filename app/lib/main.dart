@@ -10,7 +10,10 @@ import 'data/repositories.dart';
 Future<void> main() async {
   WidgetsFlutterBinding.ensureInitialized();
   await LocalDb.open();
-  if (Settings.instance.hasPin) await ProfilesRepository.ensureMe(Settings.instance.userName);
-  CloudSync.instance.start();
+  // On the web the data opens after the PIN; on phones right away.
+  LocalDb.whenOpen(() async {
+    if (Settings.instance.hasPin) await ProfilesRepository.ensureMe(Settings.instance.userName);
+    CloudSync.instance.start();
+  });
   runApp(const ProviderScope(child: RecKipApp()));
 }

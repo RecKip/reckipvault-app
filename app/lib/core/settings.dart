@@ -14,9 +14,20 @@ class Settings extends ChangeNotifier {
   Settings._();
   static final instance = Settings._();
 
-  String _get(String k, [String d = '']) => LocalDb.meta.get(k) ?? d;
+  // Lock settings live in the small unencrypted `prefs` box (needed before
+  // unlock); everything else in the encrypted `meta` box.
+  static bool _isPref(String k) => LocalDb.prefKeys.contains(k);
+
+  String _get(String k, [String d = '']) {
+    if (_isPref(k)) return LocalDb.prefs.get(k) ?? d;
+    return LocalDb.isOpen ? (LocalDb.meta.get(k) ?? d) : d;
+  }
+
+  Future<void> _put(String k, String v) => _isPref(k) ? LocalDb.prefs.put(k, v) : LocalDb.meta.put(k, v);
+  Future<void> _del(String k) => _isPref(k) ? LocalDb.prefs.delete(k) : LocalDb.meta.delete(k);
+
   Future<void> _set(String k, String v) async {
-    await LocalDb.meta.put(k, v);
+    await _put(k, v);
     notifyListeners();
   }
 
@@ -89,11 +100,12 @@ class Settings extends ChangeNotifier {
   Future<void> setPin(String pin) async {
     final rnd = Random.secure();
     final salt = base64Encode(List<int>.generate(16, (_) => rnd.nextInt(256)));
-    await LocalDb.meta.put('pin_salt', salt);
-    await LocalDb.meta.put('pin_hash', _hash(pin, salt));
-    await LocalDb.meta.put('pin_len', '${pin.length}');
-    await LocalDb.meta.put('pin_fails', '0');
-    await LocalDb.meta.delete('pin_wait_until');
+    await _put('pin_salt', salt);
+    await _put('pin_hash', _hash(pin, salt));
+    await _put('pin_len', '${pin.length}');
+    await _put('pin_fails', '0');
+    await _del('pin_wait_until');
+    await LocalDb.pinChanged(pin); // web: lock the data key with the new PIN
     notifyListeners();
   }
 
@@ -109,17 +121,17 @@ class Settings extends ChangeNotifier {
 
   Future<void> noteFailed() async {
     final n = failedAttempts + 1;
-    await LocalDb.meta.put('pin_fails', '$n');
+    await _put('pin_fails', '$n');
     if (n >= 5) {
       final secs = min(30 * pow(2, n - 5).toInt(), 900);
-      await LocalDb.meta.put('pin_wait_until', DateTime.now().add(Duration(seconds: secs)).toIso8601String());
+      await _put('pin_wait_until', DateTime.now().add(Duration(seconds: secs)).toIso8601String());
     }
     notifyListeners();
   }
 
   Future<void> noteSuccess() async {
-    await LocalDb.meta.put('pin_fails', '0');
-    await LocalDb.meta.delete('pin_wait_until');
+    await _put('pin_fails', '0');
+    await _del('pin_wait_until');
   }
 
   /// True while the first-run steps (account, PIN, Drive) are on screen, so
@@ -136,11 +148,17 @@ class Settings extends ChangeNotifier {
 
   /// Wipes every record, file, note, card and setting on this device.
   Future<void> eraseEverything() async {
+    if (!LocalDb.isOpen) {
+      await LocalDb.wipeLocked();
+      notifyListeners();
+      return;
+    }
     for (final box in LocalDb.tables.values) {
       await box.clear();
     }
     await LocalDb.files.clear();
     await LocalDb.meta.clear();
+    await LocalDb.prefs.clear();
     await LocalDb.seedBuiltInCategories();
     notifyListeners();
   }

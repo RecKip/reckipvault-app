@@ -7,6 +7,7 @@ import 'package:local_auth/local_auth.dart';
 
 import '../../cloud/cloud_sync.dart';
 import '../../core/settings.dart';
+import '../../data/local_db.dart';
 import '../../core/theme.dart';
 import '../../widgets/ui.dart';
 import 'pin_pad.dart';
@@ -107,6 +108,8 @@ class _LockGateState extends State<LockGate> with WidgetsBindingObserver {
     // The gate sits above the app's Navigator, so give text fields an Overlay.
     Widget wrap(Widget w) => Overlay(initialEntries: [OverlayEntry(builder: (_) => w)]);
     if (!settings.hasPin || settings.onboarding) return wrap(const Welcome());
+    // Web: the data is locked with the PIN, so nothing can be shown until it opens.
+    if (!LocalDb.isOpen) return wrap(_LockScreen(onUnlocked: () => setState(() => _locked = false)));
     // Keep the app mounted underneath so you return to the same screen.
     return Stack(children: [
       TickerMode(enabled: !_locked, child: ExcludeSemantics(excluding: _locked, child: widget.child)),
@@ -181,6 +184,19 @@ class _LockScreenState extends State<_LockScreen> {
     final ok = s.checkPin(pin);
     if (ok) {
       await s.noteSuccess();
+      if (!LocalDb.isOpen) {
+        try {
+          await LocalDb.unlockWithPin(pin);
+        } catch (e) {
+          if (mounted) {
+            setState(() {
+              _checking = false;
+              _error = "Couldn't open your data: $e";
+            });
+          }
+          return;
+        }
+      }
       widget.onUnlocked();
       return;
     }
