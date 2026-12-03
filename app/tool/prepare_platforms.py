@@ -33,7 +33,7 @@ def manifest(t):
     t = t.replace('android:label="reckip"', 'android:label="RecKip"')
     # Encrypted data can't be restored without its Keystore key (which Android
     # never backs up), so keep the app's files out of Android backups.
-    t = once(t, "android:allowBackup", lambda s: s.replace('android:label="RecKip"', 'android:label="RecKip"\n        android:allowBackup="false"\n        android:fullBackupContent="false"', 1))
+    t = once(t, "android:allowBackup", lambda s: s.replace('android:label="RecKip"', 'android:label="RecKip"\n        android:allowBackup="false"', 1))
     perms = """    <uses-permission android:name="android.permission.INTERNET"/>
     <uses-permission android:name="android.permission.USE_BIOMETRIC"/>
     <uses-permission android:name="android.permission.CAMERA"/>
