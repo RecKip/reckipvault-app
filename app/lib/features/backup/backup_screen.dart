@@ -5,6 +5,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:intl/intl.dart';
 
 import '../../core/file_actions.dart';
+import '../../core/theme.dart';
 import '../../data/backup.dart';
 import '../../data/local_db.dart';
 import '../../data/providers.dart';
@@ -23,10 +24,98 @@ class BackupScreen extends ConsumerStatefulWidget {
 class _BackupScreenState extends ConsumerState<BackupScreen> {
   bool _busy = false;
 
+  /// Asks for a password for a new backup. '' = no password, null = cancelled.
+  Future<String?> _askNewPassword() async {
+    final a = TextEditingController(), b = TextEditingController();
+    String? error;
+    var hide = true;
+    final result = await showDialog<String>(
+      context: context,
+      builder: (c) => StatefulBuilder(
+        builder: (c, setD) => AlertDialog(
+          title: const Text('Protect this backup'),
+          content: SizedBox(
+            width: 380,
+            child: Column(mainAxisSize: MainAxisSize.min, crossAxisAlignment: CrossAxisAlignment.stretch, children: [
+              Text('The file holds your documents. With a password, nobody can open it without you, even if it gets lost or shared. '
+                  "We can't recover a forgotten password.",
+                  style: TextStyle(color: c.c.muted)),
+              const SizedBox(height: 14),
+              TextField(
+                controller: a,
+                obscureText: hide,
+                autofocus: true,
+                decoration: InputDecoration(
+                  labelText: 'Password',
+                  helperText: 'At least 8 characters',
+                  suffixIcon: IconButton(
+                    icon: Icon(hide ? Icons.visibility_rounded : Icons.visibility_off_rounded),
+                    onPressed: () => setD(() => hide = !hide),
+                  ),
+                ),
+              ),
+              const SizedBox(height: 10),
+              TextField(controller: b, obscureText: hide, decoration: InputDecoration(labelText: 'Password again', errorText: error)),
+            ]),
+          ),
+          actions: [
+            TextButton(onPressed: () => Navigator.pop(c, ''), child: const Text('No password')),
+            FilledButton(
+              onPressed: () {
+                if (a.text.length < 8) return setD(() => error = 'Use at least 8 characters.');
+                if (a.text != b.text) return setD(() => error = "The passwords don't match.");
+                Navigator.pop(c, a.text);
+              },
+              child: const Text('Protect'),
+            ),
+          ],
+        ),
+      ),
+    );
+    a.dispose();
+    b.dispose();
+    return result;
+  }
+
+  Future<String?> _askPassword(String? error) async {
+    final ctrl = TextEditingController();
+    final result = await showDialog<String>(
+      context: context,
+      builder: (c) => AlertDialog(
+        title: const Text('Backup password'),
+        content: SizedBox(
+          width: 360,
+          child: TextField(
+            controller: ctrl,
+            obscureText: true,
+            autofocus: true,
+            onSubmitted: (v) => Navigator.pop(c, v),
+            decoration: InputDecoration(labelText: 'Password', errorText: error),
+          ),
+        ),
+        actions: [
+          TextButton(onPressed: () => Navigator.pop(c), child: const Text('Cancel')),
+          FilledButton(onPressed: () => Navigator.pop(c, ctrl.text), child: const Text('Open')),
+        ],
+      ),
+    );
+    ctrl.dispose();
+    return result;
+  }
+
   Future<void> _export(Rect? origin, {required bool share}) async {
+    final password = await _askNewPassword();
+    if (password == null || !mounted) return;
+    if (password.isEmpty) {
+      final ok = await confirm(context,
+          title: 'Save without a password?',
+          message: 'Anyone who gets the file can read everything in it. Keep it somewhere safe.',
+          action: 'Save anyway');
+      if (!ok) return;
+    }
     setState(() => _busy = true);
     try {
-      final bytes = await Backup.export();
+      final bytes = await Backup.export(password: password);
       final name = 'RecKip-backup-${DateFormat('yyyy-MM-dd').format(DateTime.now())}.json';
       if (share) {
         await shareFile(bytes, name, 'application/json', origin: origin);
@@ -49,14 +138,31 @@ class _BackupScreenState extends ConsumerState<BackupScreen> {
     final bytes = res?.files.firstOrNull?.bytes;
     if (bytes == null || !mounted) return;
 
-    final Map<String, dynamic> doc;
-    try {
-      doc = Backup.read(bytes);
-    } on FormatException catch (e) {
-      showError(context, e.message);
-      return;
+    Map<String, dynamic>? doc;
+    String? password;
+    String? error;
+    while (doc == null) {
+      try {
+        doc = await Backup.open(bytes, password: password);
+      } on FormatException catch (e) {
+        if (mounted) showError(context, e.message);
+        return;
+      } on BackupWrongPassword {
+        error = "That password didn't open it.";
+      } on BackupLocked {
+        error = null;
+      }
+      if (doc == null) {
+        if (!mounted) return;
+        password = await _askPassword(error);
+        if (password == null) return;
+        if (mounted) setState(() => _busy = true);
+        await Future<void>.delayed(Duration.zero);
+      }
     }
-    final summary = Backup.summarize(doc);
+    if (mounted) setState(() => _busy = false);
+    if (!mounted) return;
+    final summary = Backup.summarize(doc!);
     final choice = await showDialog<String>(
       context: context,
       builder: (c) => AlertDialog(
@@ -78,7 +184,7 @@ class _BackupScreenState extends ConsumerState<BackupScreen> {
 
     setState(() => _busy = true);
     try {
-      await Backup.restore(doc, replace: choice == 'replace');
+      await Backup.restore(doc!, replace: choice == 'replace');
       refreshAll(ref);
       if (mounted) {
         ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text('Restored ${summary.describe}')));

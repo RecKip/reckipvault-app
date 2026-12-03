@@ -72,7 +72,7 @@ void main() {
   test('share a profile live by username: view only, then can edit, then stop', () async {
     // ---- Alex: has Mia's profile
     await useDevice(a, 'alex@gmail.com');
-    await join('alex@example.com', '1234', 'alex');
+    await join('alex@example.com', '123456', 'alex');
     final mia = await ProfilesRepository().create(Profile.editable(fullName: 'Mia Morgan'));
     final passport = await RecordsRepository().create(VaultRecord.editable(
         profileId: mia.id, categoryId: 'identity', title: 'Passport', fields: const {'document_type': 'Passport', 'number': 'MM7654321'}));
@@ -81,7 +81,7 @@ void main() {
 
     // ---- Sam joins with his own account
     await useDevice(b, 'sam@gmail.com');
-    await join('sam@example.com', '5678', 'sam');
+    await join('sam@example.com', '567800', 'sam');
 
     // ---- Alex shares Mia with @sam, view only, without sensitive details
     await resume(a, 'alex@gmail.com');

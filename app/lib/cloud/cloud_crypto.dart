@@ -70,18 +70,54 @@ class CloudCrypto {
         .deriveKey(secretKey: shared, nonce: utf8.encode(shareId), info: utf8.encode('reckip-share-v1'));
   }
 
+  // ---------------------------------------------------------------- PIN / password keys
+  /// Salts of keys made with Argon2id start with this; older ones (PBKDF2) don't.
+  static const _argon = 'a2:';
+
+  /// Argon2id (OWASP settings: 19 MiB memory, 2 passes): every guess costs
+  /// memory and time, so trying all PINs or passwords is slow and expensive.
+  static final _argon2id = Argon2id(parallelism: 1, memory: 19456, iterations: 2, hashLength: 32);
+
+  static bool isLegacy(String salt) => !salt.startsWith(_argon);
+
+  /// The key for a PIN or password, made the way [salt] says (Argon2id, or
+  /// PBKDF2 for keys made by earlier versions).
+  static Future<SecretKey> secretKeyFor(String secret, String salt) {
+    if (salt.startsWith(_argon)) {
+      return _argon2id.deriveKey(secretKey: SecretKey(utf8.encode(secret)), nonce: base64Decode(salt.substring(_argon.length)));
+    }
+    return pinKey(secret, base64Decode(salt));
+  }
+
+  static String newSalt() => '$_argon${base64Encode(randomBytes(16))}';
+
   /// Encrypts [dataKey] with the PIN. Returns (salt, wrapped).
   static Future<(String, String)> wrap(SecretKey dataKey, String pin) async {
-    final salt = randomBytes(16);
-    final k = await pinKey(pin, salt);
-    return (base64Encode(salt), await seal(k, await dataKey.extractBytes()));
+    final salt = newSalt();
+    final k = await secretKeyFor(pin, salt);
+    return (salt, await seal(k, await dataKey.extractBytes()));
   }
 
   /// Null when the PIN is wrong.
   static Future<SecretKey?> unwrap(String salt, String wrapped, String pin) async {
     try {
-      final k = await pinKey(pin, base64Decode(salt));
+      final k = await secretKeyFor(pin, salt);
       return SecretKey(await open(k, wrapped));
+    } on SecretBoxAuthenticationError {
+      return null;
+    }
+  }
+
+  /// Encrypts [data] with a password. Returns (salt, sealed).
+  static Future<(String, String)> lock(String password, List<int> data) async {
+    final salt = newSalt();
+    return (salt, await seal(await secretKeyFor(password, salt), data));
+  }
+
+  /// Null when the password is wrong.
+  static Future<Uint8List?> unlock(String password, String salt, String sealed) async {
+    try {
+      return await open(await secretKeyFor(password, salt), sealed);
     } on SecretBoxAuthenticationError {
       return null;
     }

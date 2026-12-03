@@ -1,15 +1,46 @@
 import 'dart:convert';
 import 'dart:typed_data';
 
+import '../cloud/cloud_crypto.dart';
 import 'local_db.dart';
 
 /// A backup is one JSON file: every row plus every attached file (base64).
 /// Restoring merges by id, so restoring the same backup twice is harmless.
 class Backup {
   static const format = 'reckip-backup';
+  static const lockedFormat = 'reckip-backup-locked';
   static const version = 1;
 
-  static Future<Uint8List> export() async {
+  /// A backup file. With a [password] it's encrypted (Argon2id + AES-256-GCM).
+  static Future<Uint8List> export({String? password}) async {
+    final plain = await _export();
+    if (password == null || password.isEmpty) return plain;
+    final (salt, sealed) = await CloudCrypto.lock(password, plain);
+    return Uint8List.fromList(utf8.encode(jsonEncode({'format': lockedFormat, 'version': version, 'salt': salt, 'data': sealed})));
+  }
+
+  /// True for a password-protected backup file.
+  static bool isLocked(Uint8List bytes) {
+    try {
+      final d = jsonDecode(utf8.decode(bytes));
+      return d is Map && d['format'] == lockedFormat;
+    } catch (_) {
+      return false;
+    }
+  }
+
+  /// Reads any backup file. Throws [BackupLocked] when it needs a password
+  /// and [BackupWrongPassword] when the password is wrong.
+  static Future<Map<String, dynamic>> open(Uint8List bytes, {String? password}) async {
+    if (!isLocked(bytes)) return read(bytes);
+    if (password == null || password.isEmpty) throw const BackupLocked();
+    final d = jsonDecode(utf8.decode(bytes)) as Map;
+    final plain = await CloudCrypto.unlock(password, '${d['salt']}', '${d['data']}');
+    if (plain == null) throw const BackupWrongPassword();
+    return read(plain);
+  }
+
+  static Future<Uint8List> _export() async {
     final tables = {
       for (final e in LocalDb.tables.entries) e.key: LocalDb.rows(e.value),
     };
@@ -86,6 +117,18 @@ class Backup {
     // Older backups have no record types: make sure the built-in ones exist.
     await LocalDb.seedBuiltInCategories();
   }
+}
+
+class BackupLocked implements Exception {
+  const BackupLocked();
+  @override
+  String toString() => 'This backup is protected with a password.';
+}
+
+class BackupWrongPassword implements Exception {
+  const BackupWrongPassword();
+  @override
+  String toString() => "That password didn't open the backup.";
 }
 
 class BackupSummary {

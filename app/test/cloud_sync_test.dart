@@ -72,7 +72,7 @@ void main() {
     test('sign up, sync, second device, deletions, PIN change', () async {
       // ---- device A: has data, turns on sync
       await useDevice(a);
-      await Settings.instance.setPin('1234');
+      await Settings.instance.setPin('123456');
       await Settings.instance.setUser(name: 'Alex Morgan');
       final meA = await ProfilesRepository.ensureMe('Alex Morgan');
       final passport = await RecordsRepository().create(VaultRecord.editable(
@@ -84,8 +84,8 @@ void main() {
       await cloud.signInWithEmail('alex@example.com', 'secret1', create: true);
       expect(cloud.status, CloudStatus.needsPin);
       expect(cloud.remoteExists, isFalse);
-      expect(await cloud.connect('9999'), isFalse, reason: 'must be this device\'s PIN');
-      expect(await cloud.connect('1234'), isTrue);
+      expect(await cloud.connect('999999'), isFalse, reason: 'must be this device\'s PIN');
+      expect(await cloud.connect('123456'), isTrue);
       expect(cloud.status, CloudStatus.needsDrive, reason: 'data lives in the user\'s Google Drive');
       await cloud.connectDrive();
       expect(cloud.status, CloudStatus.synced, reason: cloud.error);
@@ -100,7 +100,7 @@ void main() {
 
       // ---- device B: its own PIN and a person, then signs in to the same account
       await useDevice(b);
-      await Settings.instance.setPin('5555');
+      await Settings.instance.setPin('555555');
       await ProfilesRepository.ensureMe('Me');
       final sam = await ProfilesRepository().create(Profile.editable(fullName: 'Sam Morgan'));
       await RecordsRepository().create(VaultRecord.editable(profileId: sam.id, categoryId: 'education', title: 'Library card', fields: const {}));
@@ -108,15 +108,15 @@ void main() {
       await cloud.start();
       await cloud.signInWithEmail('alex@example.com', 'secret1');
       expect(cloud.remoteExists, isTrue);
-      expect(await cloud.connect('5555'), isFalse, reason: 'needs the account\'s PIN');
-      expect(await cloud.connect('1234'), isTrue);
+      expect(await cloud.connect('555555'), isFalse, reason: 'needs the account\'s PIN');
+      expect(await cloud.connect('123456'), isTrue);
       expect(cloud.status, CloudStatus.needsDrive);
       expect(cloud.driveAccountHint, 'alex@gmail.com');
       drive.email = 'someone-else@gmail.com';
       await expectLater(cloud.connectDrive(), throwsA(isA<CloudError>()), reason: 'must be the same Google account');
       drive.email = 'alex@gmail.com';
       await cloud.connectDrive();
-      expect(Settings.instance.checkPin('1234'), isTrue, reason: 'the account PIN becomes this device\'s PIN');
+      expect(Settings.instance.checkPin('123456'), isTrue, reason: 'the account PIN becomes this device\'s PIN');
 
       final titles = (await RecordsRepository().all()).map((r) => r.title).toSet();
       expect(titles, {'Passport', 'Library card'});
@@ -143,15 +143,15 @@ void main() {
       expect(drive.named('reckip-sync-').length, 1, reason: 'old snapshots are tidied up');
 
       // A changes the PIN; B is asked once and adopts it
-      await Settings.instance.setPin('2468');
-      await cloud.pinChanged('2468');
+      await Settings.instance.setPin('246800');
+      await cloud.pinChanged('246800');
       await useDevice(b);
       await cloud.start();
       await cloud.syncNow();
       expect(cloud.pinChangedElsewhere, isTrue);
-      expect(await cloud.adoptAccountPin('1111'), isFalse);
-      expect(await cloud.adoptAccountPin('2468'), isTrue);
-      expect(Settings.instance.checkPin('2468'), isTrue);
+      expect(await cloud.adoptAccountPin('111111'), isFalse);
+      expect(await cloud.adoptAccountPin('246800'), isTrue);
+      expect(Settings.instance.checkPin('246800'), isTrue);
 
       // sign out keeps data; deleting the cloud copy empties the cloud
       await cloud.deleteCloudCopy();

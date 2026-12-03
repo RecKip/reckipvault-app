@@ -1,8 +1,10 @@
+import 'dart:convert';
 import 'dart:io';
 import 'dart:typed_data';
 
 import 'package:flutter_test/flutter_test.dart';
 import 'package:hive_ce/hive.dart';
+import 'package:reckip/cloud/cloud_crypto.dart';
 import 'package:reckip/data/backup.dart';
 import 'package:reckip/data/local_db.dart';
 import 'package:reckip/data/profile_share.dart';
@@ -166,5 +168,32 @@ void main() {
     await CategoriesRepository().delete(gym.id);
     await Backup.restore(doc, replace: true);
     expect((await CategoriesRepository().get(gym.id)).name, 'Gym');
+  });
+
+  test('password-protected backup files', () async {
+    await ProfilesRepository().create(Profile.editable(fullName: 'Sam Morgan'));
+    final locked = await Backup.export(password: 'correct horse');
+    expect(Backup.isLocked(locked), isTrue);
+    expect(utf8.decode(locked).contains('Sam Morgan'), isFalse, reason: 'the file is encrypted');
+    await expectLater(Backup.open(locked), throwsA(isA<BackupLocked>()));
+    await expectLater(Backup.open(locked, password: 'wrong horse'), throwsA(isA<BackupWrongPassword>()));
+    final doc = await Backup.open(locked, password: 'correct horse');
+    expect(Backup.summarize(doc).people, greaterThanOrEqualTo(1));
+    final plain = await Backup.export();
+    expect(Backup.isLocked(plain), isFalse);
+    expect((await Backup.open(plain))['format'], Backup.format);
+  });
+
+  test('PIN keys: Argon2id now, older PBKDF2 keys still open', () async {
+    final key = CloudCrypto.newDataKey();
+    final (salt, wrapped) = await CloudCrypto.wrap(key, '246810');
+    expect(CloudCrypto.isLegacy(salt), isFalse);
+    expect(await CloudCrypto.unwrap(salt, wrapped, '000000'), isNull);
+    expect(await (await CloudCrypto.unwrap(salt, wrapped, '246810'))!.extractBytes(), await key.extractBytes());
+    // A key locked by an earlier version (PBKDF2, plain base64 salt)
+    final oldSalt = base64Encode(CloudCrypto.randomBytes(16));
+    final oldWrapped = await CloudCrypto.seal(await CloudCrypto.pinKey('1234', base64Decode(oldSalt)), await key.extractBytes());
+    expect(CloudCrypto.isLegacy(oldSalt), isTrue);
+    expect(await (await CloudCrypto.unwrap(oldSalt, oldWrapped, '1234'))!.extractBytes(), await key.extractBytes());
   });
 }

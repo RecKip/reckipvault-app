@@ -636,6 +636,16 @@ class _ConnectedState extends ConsumerState<_Connected> {
           ),
         ),
       ]),
+      if (cloud.pinTooShort) ...[
+        const SizedBox(height: 12),
+        NoticeBanner(
+          icon: Icons.pin_rounded,
+          title: 'Use a 6-digit PIN',
+          subtitle: 'Your PIN also protects your data in the cloud, and 4 digits are too easy to guess. Tap to change it.',
+          tone: Tone.warn,
+          onTap: () => context.push('/settings/pin'),
+        ),
+      ],
       if (cloud.pinChangedElsewhere) ...[
         const SizedBox(height: 12),
         NoticeBanner(

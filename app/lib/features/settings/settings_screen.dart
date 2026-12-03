@@ -415,7 +415,7 @@ class _ChangePinScreenState extends State<ChangePinScreen> {
   _PinStep _step = _PinStep.current;
   String _next = '';
   String? _error;
-  int _len = Settings.instance.pinLength;
+  int _len = CloudSync.instance.user != null ? 6 : Settings.instance.pinLength;
 
   Future<void> _done(String pin) async {
     switch (_step) {
@@ -468,6 +468,10 @@ class _ChangePinScreenState extends State<ChangePinScreen> {
             Text(title, style: Theme.of(context).textTheme.headlineSmall, textAlign: TextAlign.center),
             const SizedBox(height: 14),
             if (_step == _PinStep.next)
+              if (CloudSync.instance.user != null)
+                Text('With sync on, your PIN must be 6 digits: it also protects your data in the cloud.',
+                    textAlign: TextAlign.center, style: TextStyle(color: context.c.muted, fontSize: 13))
+              else
               SegmentedButton<int>(
                 segments: const [ButtonSegment(value: 4, label: Text('4 digits')), ButtonSegment(value: 6, label: Text('6 digits'))],
                 selected: {_len},

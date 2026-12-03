@@ -1,3 +1,5 @@
+import 'dart:typed_data';
+
 import 'package:file_picker/file_picker.dart';
 import 'package:flutter/foundation.dart';
 import 'package:flutter/material.dart';
@@ -13,7 +15,7 @@ import '../../widgets/ui.dart';
 import 'lock_gate.dart' show biometricAvailable, biometricName, biometricUnlock;
 import 'pin_pad.dart';
 
-enum _Step { intro, account, accountPin, name, pin, confirm, drive, bio }
+enum _Step { intro, account, accountPin, backupPassword, name, pin, confirm, drive, bio }
 
 /// First run, the same way as Ledgerly and PassKey Vault:
 ///   Get started → create account (or skip) → your name → create PIN → Google Drive → fingerprint
@@ -39,6 +41,8 @@ class _WelcomeState extends State<Welcome> {
   bool _busy = false;
   bool _hidePassword = true;
   String? _restored;
+  Uint8List? _lockedBackup;
+  final _backupPassword = TextEditingController();
 
   CloudSync get cloud => CloudSync.instance;
 
@@ -53,12 +57,14 @@ class _WelcomeState extends State<Welcome> {
     _name.dispose();
     _email.dispose();
     _password.dispose();
+    _backupPassword.dispose();
     super.dispose();
   }
 
   void _go(_Step s) => setState(() {
         _error = null;
         _step = s;
+        if (s == _Step.pin && cloud.user != null) _len = CloudSync.minSyncPin;
       });
 
   Future<void> _run(Future<void> Function() job) async {
@@ -130,8 +136,22 @@ class _WelcomeState extends State<Welcome> {
     final picked = await FilePicker.platform.pickFiles(type: FileType.any, withData: true);
     final bytes = picked?.files.single.bytes;
     if (bytes == null) return;
+    if (Backup.isLocked(bytes)) {
+      _lockedBackup = bytes;
+      _backupPassword.clear();
+      return _go(_Step.backupPassword);
+    }
+    await _openBackup(bytes);
+  }
+
+  Future<void> _openBackup(Uint8List bytes, {String? password}) async {
     await _run(() async {
-      final doc = Backup.read(bytes);
+      final Map<String, dynamic> doc;
+      try {
+        doc = await Backup.open(bytes, password: password);
+      } on BackupWrongPassword {
+        throw CloudError("That password didn't open the backup.");
+      }
       await Backup.restore(doc, replace: true);
       _restored = Backup.summarize(doc).describe;
       _name.text = Settings.instance.userName;
@@ -357,6 +377,35 @@ class _WelcomeState extends State<Welcome> {
           ]),
         );
 
+      case _Step.backupPassword:
+        return page(
+          back: () => _go(_Step.intro),
+          top: Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
+            const SizedBox(height: 8),
+            const Center(child: IconTile(icon: Icons.lock_rounded, size: 56)),
+            const SizedBox(height: 16),
+            Text('Backup password', style: t.headlineMedium, textAlign: TextAlign.center),
+            const SizedBox(height: 8),
+            Text('This backup is protected. Enter the password you chose when you made it.',
+                textAlign: TextAlign.center, style: TextStyle(color: c.muted, height: 1.45)),
+            const SizedBox(height: 22),
+            TextField(
+              controller: _backupPassword,
+              obscureText: true,
+              autofocus: true,
+              onSubmitted: (_) => _openBackup(_lockedBackup!, password: _backupPassword.text),
+              decoration: const InputDecoration(labelText: 'Password'),
+            ),
+            error(),
+          ]),
+          actions: [
+            FilledButton(
+              onPressed: _busy ? null : () => _openBackup(_lockedBackup!, password: _backupPassword.text),
+              child: spinnerOr('Open backup'),
+            ),
+          ],
+        );
+
       case _Step.name:
         return page(
           back: () => _go(cloud.user != null || !cloud.configured || _restored != null ? _Step.intro : _Step.account),
@@ -399,7 +448,11 @@ class _WelcomeState extends State<Welcome> {
               textAlign: TextAlign.center,
               style: TextStyle(color: c.muted, height: 1.45),
             ),
-            if (!confirming) ...[
+            if (!confirming && cloud.user != null) ...[
+              const SizedBox(height: 10),
+              Text('6 digits: it also protects your data in the cloud.', style: TextStyle(color: c.muted, fontSize: 13)),
+            ],
+            if (!confirming && cloud.user == null) ...[
               const SizedBox(height: 14),
               SegmentedButton<int>(
                 segments: const [ButtonSegment(value: 4, label: Text('4 digits')), ButtonSegment(value: 6, label: Text('6 digits'))],

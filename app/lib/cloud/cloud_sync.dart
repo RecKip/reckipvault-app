@@ -62,6 +62,12 @@ class CloudSync extends ChangeNotifier with WidgetsBindingObserver {
   /// Length of the account's PIN (from the device that set it).
   int remotePinLength = 4;
 
+  /// Shortest PIN allowed with sync (the PIN protects the cloud copy's key).
+  static const minSyncPin = 6;
+
+  /// Signed in with a PIN shorter than [minSyncPin] (from an earlier version).
+  bool get pinTooShort => user != null && Settings.instance.pinLength < minSyncPin;
+
   /// The PIN was changed on another device (sync still works; we ask once).
   bool pinChangedElsewhere = false;
 
@@ -213,6 +219,9 @@ class CloudSync extends ChangeNotifier with WidgetsBindingObserver {
     final SecretKey key;
     if (head == null) {
       if (!Settings.instance.checkPin(pin)) return false;
+      if (pin.length < minSyncPin) {
+        throw CloudError('Sync needs a 6-digit PIN. Change it in Settings → Change PIN, then turn on sync.', code: 'pin-short');
+      }
       key = CloudCrypto.newDataKey();
       final (salt, wrapped) = await CloudCrypto.wrap(key, pin);
       await LocalDb.meta.put('cloud_salt', salt);
@@ -221,8 +230,14 @@ class CloudSync extends ChangeNotifier with WidgetsBindingObserver {
       final k = await CloudCrypto.unwrap('${head['salt']}', '${head['wrapped']}', pin);
       if (k == null) return false;
       key = k;
-      await LocalDb.meta.put('cloud_salt', '${head['salt']}');
-      await LocalDb.meta.put('cloud_wrapped', '${head['wrapped']}');
+      var salt = '${head['salt']}', wrapped = '${head['wrapped']}';
+      if (CloudCrypto.isLegacy(salt)) {
+        // Made by an earlier version: lock the key again with Argon2id.
+        (salt, wrapped) = await CloudCrypto.wrap(key, pin);
+        await api.setDoc(_root, {...head, 'salt': salt, 'wrapped': wrapped});
+      }
+      await LocalDb.meta.put('cloud_salt', salt);
+      await LocalDb.meta.put('cloud_wrapped', wrapped);
       if (!Settings.instance.checkPin(pin)) await Settings.instance.setPin(pin);
     }
     await LocalDb.meta.put('cloud_key', base64Encode(await key.extractBytes()));
