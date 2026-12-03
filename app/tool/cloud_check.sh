@@ -52,6 +52,45 @@ code=$(call -X POST "$DOCS/feedback?key=$KEY" -H 'Content-Type: application/json
 code=$(call "$DOCS/feedback?key=$KEY")
 [ "$code" = 403 ] && ok "Contact messages can't be read from outside the console" || bad "Feedback should not be readable (got $code)" "$(cat /tmp/out.json)"
 
+# ---- usernames and live shares (needs two more throwaway accounts)
+signup() { call -X POST "$AUTH:signUp?key=$KEY" -H 'Content-Type: application/json' \
+  -d "{\"email\":\"$1\",\"password\":\"check-$RANDOM-pass\",\"returnSecureToken\":true}" >/dev/null; j "d['idToken']+' '+d['localId']"; }
+read TB UB <<<"$(signup "setup-check-b-$(date +%s)@example.com")"
+read TC UC <<<"$(signup "setup-check-c-$(date +%s)@example.com")"
+if [ -n "$TOKEN" ] && [ -n "$TB" ] && [ -n "$TC" ]; then
+  NAME="chk$(date +%s)"
+  code=$(call -X POST "$DOCS/usernames?documentId=$NAME" -H "Authorization: Bearer $TOKEN" -H 'Content-Type: application/json' \
+    -d "{\"fields\":{\"uid\":{\"stringValue\":\"$UID_\"},\"pub\":{\"stringValue\":\"x\"}}}")
+  [ "$code" = 200 ] && ok "A user can claim a username" || bad "Claim username" "$(cat /tmp/out.json)"
+  code=$(call -X POST "$DOCS/usernames?documentId=$NAME" -H "Authorization: Bearer $TB" -H 'Content-Type: application/json' \
+    -d "{\"fields\":{\"uid\":{\"stringValue\":\"$UB\"},\"pub\":{\"stringValue\":\"x\"}}}")
+  [ "$code" != 200 ] && ok "A taken username can't be claimed again" || bad "Username taken twice" "$(cat /tmp/out.json)"
+  code=$(call "$DOCS/usernames/$NAME" -H "Authorization: Bearer $TB")
+  [ "$code" = 200 ] && ok "Signed-in users can look up a username" || bad "Look up username" "$(cat /tmp/out.json)"
+  arr() { echo "{\"arrayValue\":{\"values\":[$(for v in "$@"; do printf '{"stringValue":"%s"},' "$v"; done | sed 's/,$//')]}}"; }
+  SHARE="{\"fields\":{\"owner\":{\"stringValue\":\"$UID_\"},\"readers\":$(arr "$UID_" "$UB"),\"editors\":{\"arrayValue\":{}},\"gen\":{\"stringValue\":\"\"},\"chunks\":{\"integerValue\":\"0\"}}}"
+  code=$(call -X POST "$DOCS/shares?documentId=chk-$NAME" -H "Authorization: Bearer $TOKEN" -H 'Content-Type: application/json' -d "$SHARE")
+  [ "$code" = 200 ] && ok "An owner can create a share" || bad "Create share" "$(cat /tmp/out.json)"
+  code=$(call -X PATCH "$DOCS/shares/chk-$NAME/chunks/g-0" -H "Authorization: Bearer $TOKEN" -H 'Content-Type: application/json' -d '{"fields":{"s":{"stringValue":"x"}}}')
+  [ "$code" = 200 ] && ok "The owner can upload shared content" || bad "Owner writes share content" "$(cat /tmp/out.json)"
+  code=$(call "$DOCS/shares/chk-$NAME/chunks/g-0" -H "Authorization: Bearer $TB")
+  [ "$code" = 200 ] && ok "The person it's shared with can read it" || bad "Recipient reads share content" "$(cat /tmp/out.json)"
+  code=$(call -X POST "$DOCS:runQuery" -H "Authorization: Bearer $TB" -H 'Content-Type: application/json' \
+    -d "{\"structuredQuery\":{\"from\":[{\"collectionId\":\"shares\"}],\"where\":{\"fieldFilter\":{\"field\":{\"fieldPath\":\"readers\"},\"op\":\"ARRAY_CONTAINS\",\"value\":{\"stringValue\":\"$UB\"}}}}}")
+  [ "$code" = 200 ] && grep -q "chk-$NAME" /tmp/out.json && ok "The recipient finds the share in their list" || bad "Recipient lists shares" "$(cat /tmp/out.json)"
+  code=$(call -X PATCH "$DOCS/shares/chk-$NAME/chunks/g-1" -H "Authorization: Bearer $TB" -H 'Content-Type: application/json' -d '{"fields":{"s":{"stringValue":"x"}}}')
+  [ "$code" = 403 ] && ok "A view-only recipient can't change it" || bad "View-only recipient should be blocked (got $code)" "$(cat /tmp/out.json)"
+  code=$(call "$DOCS/shares/chk-$NAME" -H "Authorization: Bearer $TC")
+  [ "$code" = 403 ] && ok "Nobody else can read a share" || bad "Outsider should be blocked (got $code)" "$(cat /tmp/out.json)"
+  code=$(call "$DOCS/shares/chk-$NAME/chunks/g-0" -H "Authorization: Bearer $TC")
+  [ "$code" = 403 ] && ok "Nobody else can read shared content" || bad "Outsider should be blocked from content (got $code)" "$(cat /tmp/out.json)"
+  call -X DELETE "$DOCS/shares/chk-$NAME/chunks/g-0" -H "Authorization: Bearer $TOKEN" >/dev/null
+  code=$(call -X DELETE "$DOCS/shares/chk-$NAME" -H "Authorization: Bearer $TOKEN")
+  [ "$code" = 200 ] && ok "The owner can stop sharing" || bad "Delete share" "$(cat /tmp/out.json)"
+  call -X DELETE "$DOCS/usernames/$NAME" -H "Authorization: Bearer $TOKEN" >/dev/null
+  for T in "$TB" "$TC"; do call -X POST "$AUTH:delete?key=$KEY" -H 'Content-Type: application/json' -d "{\"idToken\":\"$T\"}" >/dev/null; done
+fi
+
 code=$(call "https://www.googleapis.com/drive/v3/files?key=$KEY")
 if grep -q "accessNotConfigured\|SERVICE_DISABLED\|has not been used" /tmp/out.json; then
   bad "Google Drive API is not turned on (Google Cloud console → APIs & Services → enable Google Drive API)" "$(head -c 300 /tmp/out.json)"
