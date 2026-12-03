@@ -178,7 +178,7 @@ class _ProfileScreenState extends ConsumerState<ProfileScreen> {
                         ),
                       ),
                       const SizedBox(height: 8),
-                      Group(children: [for (final r in shown) RecordTile(record: r)]),
+                      PinnedRecordList(records: shown),
                     ],
                   );
                 },

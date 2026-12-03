@@ -3,6 +3,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 import 'package:intl/intl.dart';
 
+import '../cloud/share_sync.dart';
 import '../core/theme.dart';
 import '../data/providers.dart';
 import '../models/models.dart';
@@ -144,13 +145,15 @@ class CategoryIcon extends StatelessWidget {
 
 /// A record row used in every list.
 class RecordTile extends ConsumerWidget {
-  const RecordTile({super.key, required this.record, this.showPerson = false});
+  const RecordTile({super.key, required this.record, this.showPerson = false, this.canPin = true});
   final VaultRecord record;
   final bool showPerson;
+  final bool canPin;
 
   @override
   Widget build(BuildContext context, WidgetRef ref) {
     final cat = ref.watch(categoryByIdProvider)[record.categoryId];
+    final pinnable = canPin && !ShareSync.isViewOnly(record.profileId);
     final subtitle = [
       if (showPerson && record.profileName != null) record.profileName!,
       if (record.expiryDate != null)
@@ -164,8 +167,23 @@ class RecordTile extends ConsumerWidget {
       leading: CategoryIcon(category: cat),
       title: record.title,
       subtitle: subtitle,
-      trailing: record.daysLeft != null && record.daysLeft! <= 90 ? ExpiryBadge(record: record, dense: true) : null,
-      chevron: record.daysLeft == null || record.daysLeft! > 90,
+      trailing: Row(mainAxisSize: MainAxisSize.min, children: [
+        if (record.daysLeft != null && record.daysLeft! <= 90) ExpiryBadge(record: record, dense: true),
+        if (pinnable || record.pinned)
+          IconButton(
+            tooltip: record.pinned ? 'Unpin' : 'Pin to top',
+            visualDensity: VisualDensity.compact,
+            onPressed: pinnable
+                ? () async {
+                    await ref.read(recordsRepoProvider).setPinned(record.id, !record.pinned);
+                    refreshAll(ref);
+                  }
+                : null,
+            icon: Icon(record.pinned ? Icons.star_rounded : Icons.star_outline_rounded,
+                size: 22, color: record.pinned ? const Color(0xFFE0A100) : context.c.muted),
+          ),
+      ]),
+      chevron: false,
       onTap: () => context.push('/records/${record.id}'),
     );
   }

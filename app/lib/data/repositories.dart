@@ -270,6 +270,11 @@ class RecordsRepository {
 
   /// Saves your own order (top to bottom) for a profile's records, or with
   /// [inCategory] for a record type's list.
+  Future<void> setPinned(String id, bool pinned) async {
+    final m = LocalDb.row(LocalDb.records, id);
+    if (m != null) await LocalDb.put(LocalDb.records, {...m, 'pinned': pinned});
+  }
+
   Future<void> reorder(List<String> ids, {bool inCategory = false}) async {
     for (var i = 0; i < ids.length; i++) {
       final m = LocalDb.row(LocalDb.records, ids[i]);

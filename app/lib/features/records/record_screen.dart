@@ -101,6 +101,17 @@ class _RecordScreenState extends ConsumerState<RecordScreen> {
     return Scaffold(
       appBar: AppBar(
         actions: [
+          if (record.hasValue && !viewOnly)
+            IconButton(
+              tooltip: record.value!.pinned ? 'Unpin' : 'Pin to top',
+              icon: Icon(record.value!.pinned ? Icons.star_rounded : Icons.star_outline_rounded,
+                  color: record.value!.pinned ? const Color(0xFFE0A100) : null),
+              onPressed: () async {
+                await ref.read(recordsRepoProvider).setPinned(widget.recordId, !record.value!.pinned);
+                ref.invalidate(recordProvider(widget.recordId));
+                refreshAll(ref);
+              },
+            ),
           if (!viewOnly)
           IconButton(
             tooltip: 'Edit',

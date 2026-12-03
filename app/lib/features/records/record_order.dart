@@ -189,3 +189,39 @@ class _ReorderRecordsScreenState extends ConsumerState<ReorderRecordsScreen> {
     );
   }
 }
+
+/// Starred records first (under "Pinned"), then the rest (under "All records").
+class PinnedRecordList extends StatelessWidget {
+  const PinnedRecordList({super.key, required this.records, this.showPerson = false, this.limit});
+  final List<VaultRecord> records;
+  final bool showPerson;
+
+  /// Show at most this many of the others (pinned ones always show).
+  final int? limit;
+
+  @override
+  Widget build(BuildContext context) {
+    final c = context.c;
+    final pinned = records.where((r) => r.pinned).toList();
+    var rest = records.where((r) => !r.pinned).toList();
+    if (limit != null) rest = rest.take((limit! - pinned.length).clamp(0, limit!)).toList();
+    Widget label(IconData icon, String text, Color color) => Padding(
+          padding: const EdgeInsets.fromLTRB(6, 4, 6, 8),
+          child: Row(children: [
+            Icon(icon, size: 16, color: color),
+            const SizedBox(width: 6),
+            Text(text, style: TextStyle(fontSize: 13, fontWeight: FontWeight.w600, color: c.muted)),
+          ]),
+        );
+    if (pinned.isEmpty) return Group(children: [for (final r in rest) RecordTile(record: r, showPerson: showPerson)]);
+    return Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
+      label(Icons.star_rounded, 'Pinned', const Color(0xFFE0A100)),
+      Group(children: [for (final r in pinned) RecordTile(record: r, showPerson: showPerson)]),
+      if (rest.isNotEmpty) ...[
+        const SizedBox(height: 14),
+        label(Icons.folder_open_rounded, 'All records', c.muted),
+        Group(children: [for (final r in rest) RecordTile(record: r, showPerson: showPerson)]),
+      ],
+    ]);
+  }
+}

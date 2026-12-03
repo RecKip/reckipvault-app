@@ -6,6 +6,7 @@ import '../../core/notifications.dart';
 import '../../core/theme.dart';
 import '../../data/providers.dart';
 import '../../data/repositories.dart';
+import '../cloud/sync_status.dart';
 
 /// Bottom tabs on phones; a sidebar on tablets and the web.
 class AppShell extends ConsumerStatefulWidget {
@@ -113,8 +114,8 @@ class _AppShellState extends ConsumerState<AppShell> {
                 selected: false,
                 onTap: () => context.push('/feedback'),
               ),
-              const SizedBox(height: 10),
-              Text('Private and encrypted', style: TextStyle(color: c.muted, fontSize: 12), textAlign: TextAlign.center),
+              const SizedBox(height: 6),
+              const SyncStatusLine(),
             ]),
           ),
           Expanded(child: widget.shell),

@@ -217,6 +217,9 @@ class VaultRecord {
   final int? sortIndex;
   final int? catSortIndex;
 
+  /// Starred: shown above the other records.
+  final bool pinned;
+
   /// Present when the query joined the profile.
   final String? profileName;
 
@@ -232,6 +235,7 @@ class VaultRecord {
     required this.updatedAt,
     this.sortIndex,
     this.catSortIndex,
+    this.pinned = false,
     this.issueDate,
     this.expiryDate,
     this.notes,
@@ -265,6 +269,7 @@ class VaultRecord {
       updatedAt: DateTime.parse(m['updated_at'] as String),
       sortIndex: (m['sort_index'] as num?)?.toInt(),
       catSortIndex: (m['cat_sort_index'] as num?)?.toInt(),
+      pinned: m['pinned'] == true,
       profileName: (m['profile_name'] as String?) ?? (prof is Map ? prof['full_name'] as String? : null),
     );
   }

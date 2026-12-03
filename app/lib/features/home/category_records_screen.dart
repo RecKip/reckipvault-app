@@ -144,7 +144,7 @@ class _CategoryRecordsScreenState extends ConsumerState<CategoryRecordsScreen> {
                     onChanged: (s) => setState(() => _sort = s),
                     onReorder: () => context.push('/records/reorder?category=${widget.categoryId}'),
                   )),
-              Group(children: [for (final r in shown) RecordTile(record: r, showPerson: true)]),
+              PinnedRecordList(records: shown, showPerson: true),
             ],
           ]);
         },

@@ -10,7 +10,9 @@ import '../../data/repositories.dart';
 import '../../models/models.dart';
 import '../../widgets/common.dart';
 import '../../widgets/ui.dart';
+import '../records/record_order.dart';
 import '../cards/person_cards.dart';
+import '../cloud/sync_status.dart';
 import 'home_stats.dart';
 import 'key_documents_card.dart';
 
@@ -72,7 +74,7 @@ class HomeScreen extends ConsumerWidget {
           ),
         ])
       else
-        Group(children: [for (final r in mine.take(6)) RecordTile(record: r)]),
+        PinnedRecordList(records: mine, limit: 6),
     ]);
 
     final sideSection = Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
@@ -193,7 +195,9 @@ class HomeScreen extends ConsumerWidget {
                 onTap: () => context.go('/reminders'),
               ),
             ],
-            const SizedBox(height: 14),
+            const SizedBox(height: 10),
+            const SyncStatusLine(onlyWhenAttention: true),
+            const SizedBox(height: 4),
             HomeStats(tiles: [
               HomeStat(
                 value: mine.length,
