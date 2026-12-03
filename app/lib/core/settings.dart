@@ -122,6 +122,15 @@ class Settings extends ChangeNotifier {
     await LocalDb.meta.delete('pin_wait_until');
   }
 
+  /// True while the first-run steps (account, PIN, Drive) are on screen, so
+  /// setting the PIN partway through doesn't jump into the app.
+  bool onboarding = false;
+
+  void finishOnboarding() {
+    onboarding = false;
+    notifyListeners();
+  }
+
   /// Tells screens that settings changed (e.g. after a sync).
   void reload() => notifyListeners();
 

@@ -321,7 +321,33 @@ class CloudSync extends ChangeNotifier with WidgetsBindingObserver {
 
   /// Deletes the account's cloud copy (this device keeps everything), then signs out.
   Future<void> deleteCloudCopy() async {
+    await _queue(_deleteCloudData);
+    await signOut();
+  }
+
+  /// Deletes the account completely: your shares, your username, the synced
+  /// copy in your Drive and the sign-in itself. This device keeps everything.
+  Future<void> deleteAccount() async {
     await _queue(() async {
+      if (!_resumed) {
+        user = await api.resume(user!);
+        _resumed = true;
+      }
+      final ss = _shareSync;
+      if (ss != null) {
+        for (final s in await ss.list()) {
+          if (s.mine) await ss.stop(s);
+        }
+      }
+      if (username != null) await api.deleteDoc('usernames/$username');
+      await _deleteCloudData();
+      await api.deleteAccount();
+    });
+    await signOut();
+  }
+
+  Future<void> _deleteCloudData() async {
+    {
       final head = await api.getDoc(_root);
       if (head != null) {
         if (head['storage'] == 'drive') {
@@ -336,8 +362,7 @@ class CloudSync extends ChangeNotifier with WidgetsBindingObserver {
         await _deleteLegacyChunks(head);
         await api.deleteDoc(_root);
       }
-    });
-    await signOut();
+    }
   }
 
   // ------------------------------------------------------------ sync

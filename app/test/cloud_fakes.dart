@@ -28,6 +28,8 @@ class FakeCloud implements CloudApi {
   @override
   Future<void> resetPassword(String email) async {}
   @override
+  Future<void> deleteAccount() async {}
+  @override
   Future<CloudUser> resume(CloudUser saved) async => saved;
   @override
   void signOut() {}

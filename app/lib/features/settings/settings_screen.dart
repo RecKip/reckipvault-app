@@ -152,6 +152,69 @@ class _SettingsScreenState extends ConsumerState<SettingsScreen> {
             Expanded(child: StatTile(value: '${LocalDb.files.length}', label: 'files')),
           ]),
 
+          const SectionLabel('Account'),
+          ListenableBuilder(
+            listenable: CloudSync.instance,
+            builder: (context, _) {
+              final cloud = CloudSync.instance;
+              final signedIn = cloud.user != null;
+              final problem = cloud.status == CloudStatus.error || cloud.status == CloudStatus.needsDrive || cloud.status == CloudStatus.needsPin;
+              return Group(children: [
+                AppRow(
+                  leading: IconTile(icon: signedIn ? Icons.account_circle_rounded : Icons.login_rounded, size: 34),
+                  title: switch (cloud.status) {
+                    CloudStatus.notConfigured => 'Account',
+                    _ when !signedIn => 'Sign in or create an account',
+                    _ => cloud.user!.email,
+                  },
+                  subtitle: switch (cloud.status) {
+                    CloudStatus.notConfigured => 'Coming soon',
+                    _ when !signedIn => 'Sync between devices, Google Drive storage and sharing',
+                    _ => [
+                        if (cloud.username != null) '@${cloud.username}',
+                        cloud.user!.provider == 'google.com' ? 'Google account' : 'Email account',
+                      ].join('  ·  '),
+                  },
+                  chevron: true,
+                  onTap: () => context.push('/settings/account'),
+                ),
+                if (signedIn)
+                  AppRow(
+                    leading: IconTile(
+                      icon: problem ? Icons.sync_problem_rounded : Icons.sync_rounded,
+                      size: 34,
+                      color: problem ? c.bad : null,
+                    ),
+                    title: 'Sync',
+                    subtitle: switch (cloud.status) {
+                      CloudStatus.needsPin => 'Enter your PIN to finish turning on sync',
+                      CloudStatus.needsDrive => 'Connect Google Drive to keep syncing',
+                      CloudStatus.error => cloud.error ?? 'Sync problem',
+                      CloudStatus.syncing => 'Syncing…',
+                      _ => cloud.driveAccount == null ? 'On' : 'On  ·  stored in ${cloud.driveAccount}',
+                    },
+                    chevron: true,
+                    onTap: () => context.push('/settings/account'),
+                  ),
+                if (signedIn)
+                  AppRow(
+                    leading: const IconTile(icon: Icons.add_to_drive_rounded, size: 34),
+                    title: 'Google Drive backups',
+                    subtitle: 'Back up now, or restore an earlier backup',
+                    chevron: true,
+                    onTap: () => context.push('/settings/account'),
+                  ),
+                AppRow(
+                  leading: const IconTile(icon: Icons.group_rounded, size: 34),
+                  title: 'Sharing',
+                  subtitle: 'Profiles you share, and profiles shared with you',
+                  chevron: true,
+                  onTap: () => context.push('/settings/sharing'),
+                ),
+              ]);
+            },
+          ),
+
           const SectionLabel('Security'),
           Group(children: [
             AppRow(
@@ -221,45 +284,14 @@ class _SettingsScreenState extends ConsumerState<SettingsScreen> {
 
           const SectionLabel('Your data'),
           Group(children: [
-            ListenableBuilder(
-              listenable: CloudSync.instance,
-              builder: (context, _) {
-                final cloud = CloudSync.instance;
-                return AppRow(
-                  leading: IconTile(
-                    icon: cloud.status == CloudStatus.error ? Icons.sync_problem_rounded : Icons.sync_lock_rounded,
-                    size: 34,
-                    color: cloud.status == CloudStatus.error ? c.bad : null,
-                  ),
-                  title: 'Account and sync',
-                  subtitle: switch (cloud.status) {
-                    CloudStatus.notConfigured => 'Coming soon',
-                    CloudStatus.signedOut => 'Sign in to sync between devices and back up to Google Drive',
-                    CloudStatus.needsPin => 'Enter your PIN to finish turning on sync',
-                    CloudStatus.needsDrive => 'Connect Google Drive to keep syncing',
-                    CloudStatus.error => cloud.error ?? 'Sync problem',
-                    _ => cloud.user?.email ?? 'Signed in',
-                  },
-                  chevron: true,
-                  onTap: () => context.push('/settings/account'),
-                );
-              },
-            ),
-            AppRow(
-              leading: const IconTile(icon: Icons.group_rounded, size: 34),
-              title: 'Sharing',
-              subtitle: 'Profiles you share, and profiles shared with you',
-              chevron: true,
-              onTap: () => context.push('/settings/sharing'),
-            ),
             AppRow(
               leading: IconTile(
                 icon: Icons.cloud_upload_rounded,
                 size: 34,
                 color: backupDays == null || backupDays > 30 ? c.warn : null,
               ),
-              title: 'Back up and restore',
-              subtitle: last == null ? 'No backup yet' : 'Last backup ${fmtDate(last)}',
+              title: 'Back up to a file',
+              subtitle: last == null ? 'No backup file yet' : 'Last backup ${fmtDate(last)}',
               trailing: backupDays == null || backupDays > 30 ? const AppBadge('Recommended', tone: Tone.warn) : null,
               chevron: backupDays != null && backupDays <= 30,
               onTap: () => context.push('/backup'),
@@ -278,7 +310,7 @@ class _SettingsScreenState extends ConsumerState<SettingsScreen> {
             AppRow(
               leading: const IconTile(icon: Icons.info_rounded, size: 34),
               title: 'RecKip $appVersion',
-              subtitle: 'Records stay on this ${kIsWeb ? 'browser' : 'device'}. No account, no server.',
+              subtitle: 'Records are on this ${kIsWeb ? 'browser' : 'device'}; with an account, also encrypted in your own Google Drive.',
             ),
           ]),
           const SizedBox(height: 18),

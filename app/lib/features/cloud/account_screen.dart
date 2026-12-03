@@ -550,6 +550,23 @@ class _ConnectedState extends ConsumerState<_Connected> {
     ctrl.dispose();
   }
 
+  Future<void> _deleteAccount() async {
+    final ok = await confirm(
+      context,
+      title: 'Delete your RecKip account?',
+      message: 'Deletes your sign-in, your username, everything you share with others and your synced copy in Google Drive. '
+          'Your records stay on this device. This can\'t be undone.',
+      action: 'Delete account',
+    );
+    if (!ok) return;
+    try {
+      await CloudSync.instance.deleteAccount();
+      if (mounted) ScaffoldMessenger.of(context).showSnackBar(const SnackBar(content: Text('Account deleted. Your records are still on this device.')));
+    } catch (e) {
+      if (mounted) showError(context, e);
+    }
+  }
+
   Future<void> _deleteCloud() async {
     final ok = await confirm(
       context,
@@ -670,6 +687,22 @@ class _ConnectedState extends ConsumerState<_Connected> {
       if (_driveError != null) Padding(padding: const EdgeInsets.fromLTRB(4, 10, 4, 0), child: Text(_driveError!, style: TextStyle(color: c.bad))),
       const SectionLabel('Account'),
       Group(children: [
+        if (u?.provider != 'google.com')
+          AppRow(
+            leading: const IconTile(icon: Icons.password_rounded, size: 34),
+            title: 'Change password',
+            subtitle: 'We email you a link to set a new one',
+            onTap: () async {
+              try {
+                await cloud.resetPassword(u!.email);
+                if (context.mounted) {
+                  ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text('Password reset link sent to ${u.email}')));
+                }
+              } catch (e) {
+                if (context.mounted) showError(context, e);
+              }
+            },
+          ),
         AppRow(
           leading: const IconTile(icon: Icons.logout_rounded, size: 34),
           title: 'Sign out',
@@ -682,6 +715,13 @@ class _ConnectedState extends ConsumerState<_Connected> {
           titleColor: c.bad,
           subtitle: 'Remove your encrypted data from the cloud',
           onTap: _deleteCloud,
+        ),
+        AppRow(
+          leading: const IconTile(icon: Icons.person_remove_rounded, size: 34, danger: true),
+          title: 'Delete account',
+          titleColor: c.bad,
+          subtitle: 'Your sign-in, username, shares and synced copy. This device keeps everything.',
+          onTap: _deleteAccount,
         ),
       ]),
     ]);

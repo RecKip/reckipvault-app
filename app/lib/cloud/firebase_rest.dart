@@ -29,6 +29,9 @@ abstract class CloudApi {
   Future<CloudUser> signInWithGoogle(String accessToken);
   Future<void> resetPassword(String email);
 
+  /// Deletes the signed-in sign-in account itself.
+  Future<void> deleteAccount();
+
   /// Signs back in from a saved refresh token.
   Future<CloudUser> resume(CloudUser saved);
   void signOut();
@@ -90,6 +93,7 @@ class FirebaseRest implements CloudApi {
       'INVALID_REFRESH_TOKEN': 'Please sign in again.',
       'USER_NOT_FOUND': 'Please sign in again.',
       'API_KEY_INVALID': 'The cloud settings in this build are not right (API key).',
+      'CREDENTIAL_TOO_OLD_LOGIN_AGAIN': 'For your safety, sign out, sign in again, then try once more.',
     };
     return CloudError(map[c] ?? 'Sign-in failed ($c).', code: c);
   }
@@ -127,6 +131,12 @@ class FirebaseRest implements CloudApi {
 
   @override
   Future<void> resetPassword(String email) => _post('$_auth:sendOobCode?key=$_key', {'requestType': 'PASSWORD_RESET', 'email': email});
+
+  @override
+  Future<void> deleteAccount() async {
+    final t = await _token();
+    await _post('$_auth:delete?key=$_key', {'idToken': t});
+  }
 
   @override
   Future<CloudUser> resume(CloudUser saved) async {
