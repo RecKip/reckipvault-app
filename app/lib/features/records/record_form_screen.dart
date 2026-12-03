@@ -261,23 +261,52 @@ class _RecordFormScreenState extends ConsumerState<RecordFormScreen> {
                       onPressed: () => context.push('/settings/categories'),
                       child: const Text('Manage'),
                     )),
-                // Category picker as tiles
+                // Category picker: two rows of coloured tiles, scrolling sideways
                 SizedBox(
-                  height: 92,
-                  child: ListView(
+                  height: 2 * 92 + 8,
+                  child: GridView.builder(
                     scrollDirection: Axis.horizontal,
-                    children: [
-                      for (final k in list)
-                        Padding(
-                          padding: const EdgeInsets.only(right: 8),
-                          child: _CategoryChoice(
-                            category: k,
-                            selected: k.id == cat.id,
-                            onTap: () => setState(() => _categoryId = k.id),
-                          ),
-                        ),
-                    ],
+                    gridDelegate: const SliverGridDelegateWithFixedCrossAxisCount(
+                      crossAxisCount: 2,
+                      mainAxisSpacing: 8,
+                      crossAxisSpacing: 8,
+                      childAspectRatio: 92 / 100,
+                    ),
+                    itemCount: list.length,
+                    itemBuilder: (context, i) => _CategoryChoice(
+                      category: list[i],
+                      selected: list[i].id == cat.id,
+                      onTap: () => setState(() => _categoryId = list[i].id),
+                    ),
                   ),
+                ),
+                const SizedBox(height: 16),
+                ColorHero(
+                  color: hexColor(cat.color),
+                  icon: categoryIcon(cat.icon),
+                  padding: const EdgeInsets.fromLTRB(16, 14, 16, 14),
+                  child: Row(children: [
+                    Container(
+                      width: 44,
+                      height: 44,
+                      decoration: BoxDecoration(color: hexColor(cat.color), borderRadius: BorderRadius.circular(14)),
+                      child: Icon(categoryIcon(cat.icon), color: Colors.white, size: 24),
+                    ),
+                    const SizedBox(width: 14),
+                    Expanded(
+                      child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+                        Text(cat.name, style: const TextStyle(fontSize: 17, fontWeight: FontWeight.w700)),
+                        Text(
+                          [
+                            if (cat.fields.isNotEmpty) '${cat.fields.length} ${cat.fields.length == 1 ? 'detail' : 'details'}',
+                            cat.expiryLabel,
+                            'files',
+                          ].join('  ·  '),
+                          style: TextStyle(color: c.muted, fontSize: 13),
+                        ),
+                      ]),
+                    ),
+                  ]),
                 ),
                 const SectionLabel('Details'),
                 card([
@@ -487,29 +516,51 @@ class _CategoryChoice extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final c = context.c;
+    final col = hexColor(category.color);
+    final dark = Theme.of(context).brightness == Brightness.dark;
     return Material(
-      color: selected ? c.accentSoft : c.surface,
+      color: selected ? Color.alphaBlend(col.withValues(alpha: dark ? 0.3 : 0.14), c.surface) : c.surface,
       shape: RoundedRectangleBorder(
-        borderRadius: BorderRadius.circular(14),
-        side: BorderSide(color: selected ? c.accent : c.line, width: selected ? 1.5 : 1),
+        borderRadius: BorderRadius.circular(16),
+        side: BorderSide(color: selected ? col : c.line, width: selected ? 2 : 1),
       ),
       clipBehavior: Clip.antiAlias,
       child: InkWell(
         onTap: onTap,
-        child: SizedBox(
-          width: 92,
-          child: Column(mainAxisAlignment: MainAxisAlignment.center, children: [
-            IconTile(icon: categoryIcon(category.icon), color: hexColor(category.color), size: 36),
-            const SizedBox(height: 6),
-            Padding(
-              padding: const EdgeInsets.symmetric(horizontal: 4),
-              child: Text(category.name,
-                  maxLines: 1,
-                  overflow: TextOverflow.ellipsis,
-                  style: TextStyle(fontSize: 12, fontWeight: selected ? FontWeight.w600 : FontWeight.w500, color: c.ink)),
+        child: Stack(children: [
+          Center(
+            child: Column(mainAxisAlignment: MainAxisAlignment.center, children: [
+              Container(
+                width: 38,
+                height: 38,
+                decoration: BoxDecoration(
+                  color: selected ? col : col.withValues(alpha: dark ? 0.25 : 0.12),
+                  borderRadius: BorderRadius.circular(12),
+                ),
+                child: Icon(categoryIcon(category.icon), color: selected ? Colors.white : col, size: 21),
+              ),
+              const SizedBox(height: 6),
+              Padding(
+                padding: const EdgeInsets.symmetric(horizontal: 6),
+                child: Text(category.name,
+                    maxLines: 2,
+                    textAlign: TextAlign.center,
+                    overflow: TextOverflow.ellipsis,
+                    style: TextStyle(fontSize: 11.5, height: 1.2, fontWeight: selected ? FontWeight.w700 : FontWeight.w500, color: c.ink)),
+              ),
+            ]),
+          ),
+          if (selected)
+            Positioned(
+              top: 6,
+              right: 6,
+              child: Container(
+                decoration: BoxDecoration(color: col, shape: BoxShape.circle),
+                padding: const EdgeInsets.all(2),
+                child: const Icon(Icons.check_rounded, size: 12, color: Colors.white),
+              ),
             ),
-          ]),
-        ),
+        ]),
       ),
     );
   }

@@ -210,6 +210,10 @@ class VaultRecord {
   final String? notes;
   final DateTime updatedAt;
 
+  /// Your own order on a profile / in a record type (null = not placed yet).
+  final int? sortIndex;
+  final int? catSortIndex;
+
   /// Present when the query joined the profile.
   final String? profileName;
 
@@ -223,6 +227,8 @@ class VaultRecord {
     required this.remindDays,
     required this.isSensitive,
     required this.updatedAt,
+    this.sortIndex,
+    this.catSortIndex,
     this.issueDate,
     this.expiryDate,
     this.notes,
@@ -251,6 +257,8 @@ class VaultRecord {
       isSensitive: (m['is_sensitive'] as bool?) ?? false,
       notes: m['notes'] as String?,
       updatedAt: DateTime.parse(m['updated_at'] as String),
+      sortIndex: (m['sort_index'] as num?)?.toInt(),
+      catSortIndex: (m['cat_sort_index'] as num?)?.toInt(),
       profileName: (m['profile_name'] as String?) ?? (prof is Map ? prof['full_name'] as String? : null),
     );
   }

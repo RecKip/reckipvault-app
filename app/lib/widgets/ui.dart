@@ -386,3 +386,71 @@ class AppLogo extends StatelessWidget {
     );
   }
 }
+
+
+/// A coloured header panel with soft background graphics (circles and a large
+/// faded icon). Used at the top of profiles and record types.
+class ColorHero extends StatelessWidget {
+  const ColorHero({super.key, required this.color, required this.child, this.icon, this.padding = const EdgeInsets.fromLTRB(20, 22, 20, 20)});
+  final Color color;
+  final Widget child;
+  final IconData? icon;
+  final EdgeInsets padding;
+
+  @override
+  Widget build(BuildContext context) {
+    final c = context.c;
+    final dark = Theme.of(context).brightness == Brightness.dark;
+    final a = Color.alphaBlend(color.withValues(alpha: dark ? 0.34 : 0.20), c.surface);
+    final b = Color.alphaBlend(color.withValues(alpha: dark ? 0.14 : 0.06), c.surface);
+    return Container(
+      decoration: BoxDecoration(
+        borderRadius: BorderRadius.circular(24),
+        gradient: LinearGradient(begin: Alignment.topLeft, end: Alignment.bottomRight, colors: [a, b]),
+        border: Border.all(color: color.withValues(alpha: dark ? 0.4 : 0.18)),
+      ),
+      clipBehavior: Clip.antiAlias,
+      child: Stack(children: [
+        Positioned(top: -50, right: -30, child: _blob(color.withValues(alpha: dark ? 0.22 : 0.14), 160)),
+        Positioned(bottom: -60, left: -40, child: _blob(color.withValues(alpha: dark ? 0.16 : 0.09), 150)),
+        Positioned(top: 30, left: 120, child: _blob(Colors.white.withValues(alpha: dark ? 0.04 : 0.35), 46)),
+        if (icon != null)
+          Positioned(right: -10, bottom: -16, child: Icon(icon, size: 120, color: color.withValues(alpha: dark ? 0.16 : 0.10))),
+        Padding(padding: padding, child: child),
+      ]),
+    );
+  }
+
+  static Widget _blob(Color col, double size) =>
+      Container(width: size, height: size, decoration: BoxDecoration(color: col, shape: BoxShape.circle));
+}
+
+/// A small rounded pill with a number and a label, for hero panels.
+class HeroStat extends StatelessWidget {
+  const HeroStat({super.key, required this.value, required this.label, required this.color, this.onTap});
+  final String value;
+  final String label;
+  final Color color;
+  final VoidCallback? onTap;
+
+  @override
+  Widget build(BuildContext context) {
+    final c = context.c;
+    final dark = Theme.of(context).brightness == Brightness.dark;
+    return Material(
+      color: c.surface.withValues(alpha: dark ? 0.55 : 0.75),
+      borderRadius: BorderRadius.circular(14),
+      clipBehavior: Clip.antiAlias,
+      child: InkWell(
+        onTap: onTap,
+        child: Padding(
+          padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 10),
+          child: Column(children: [
+            Text(value, style: TextStyle(fontFamily: headingFont, fontSize: 20, fontWeight: FontWeight.w700, color: dark ? Color.lerp(color, Colors.white, 0.5) : color)),
+            Text(label, maxLines: 1, overflow: TextOverflow.ellipsis, style: TextStyle(fontSize: 12, color: c.muted, fontWeight: FontWeight.w500)),
+          ]),
+        ),
+      ),
+    );
+  }
+}

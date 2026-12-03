@@ -268,6 +268,15 @@ class RecordsRepository {
     return VaultRecord.fromMap(_withProfileName(m));
   }
 
+  /// Saves your own order (top to bottom) for a profile's records, or with
+  /// [inCategory] for a record type's list.
+  Future<void> reorder(List<String> ids, {bool inCategory = false}) async {
+    for (var i = 0; i < ids.length; i++) {
+      final m = LocalDb.row(LocalDb.records, ids[i]);
+      if (m != null) await LocalDb.put(LocalDb.records, {...m, inCategory ? 'cat_sort_index' : 'sort_index': i});
+    }
+  }
+
   Future<void> update(String id, Map<String, dynamic> values) async {
     final m = LocalDb.row(LocalDb.records, id);
     if (m == null) throw NotFound('This record');

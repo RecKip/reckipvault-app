@@ -8,6 +8,7 @@ import '../features/sharing/sharing_screen.dart';
 import '../features/categories/category_editor_screen.dart';
 import '../features/cards/card_screen.dart';
 import '../features/cards/person_cards.dart';
+import '../features/records/record_order.dart';
 import '../features/backup/backup_screen.dart';
 import '../features/home/category_records_screen.dart';
 import '../features/home/home_screen.dart';
@@ -98,6 +99,13 @@ final routerProvider = Provider<GoRouter>((ref) {
       GoRoute(
         path: '/cards/:id/edit',
         builder: (_, s) => CardEditorScreen(cardId: s.pathParameters['id']),
+      ),
+      GoRoute(
+        path: '/records/reorder',
+        builder: (_, s) => ReorderRecordsScreen(
+          profileId: s.uri.queryParameters['profile'],
+          categoryId: s.uri.queryParameters['category'],
+        ),
       ),
       GoRoute(
         path: '/records/new',

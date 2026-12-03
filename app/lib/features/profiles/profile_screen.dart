@@ -11,6 +11,7 @@ import '../../widgets/common.dart';
 import '../../widgets/ui.dart';
 import '../cards/cards_strip.dart';
 import '../cards/person_cards.dart';
+import '../records/record_order.dart';
 import '../notes/notes_screen.dart';
 import 'share_screen.dart';
 
@@ -24,6 +25,7 @@ class ProfileScreen extends ConsumerStatefulWidget {
 
 class _ProfileScreenState extends ConsumerState<ProfileScreen> {
   String? _categoryFilter; // category id, null = all
+  RecordSort _sort = RecordSort.saved;
 
   Future<void> _addRecord() async {
     final cats = ref.read(categoriesProvider).valueOrNull ?? const <Category>[];
@@ -120,7 +122,12 @@ class _ProfileScreenState extends ConsumerState<ProfileScreen> {
               if (p.isShared) ...[const SizedBox(height: 4), SharedBanner(profile: p), const SizedBox(height: 14)],
               if (sharedIn != null) ...[const SizedBox(height: 4), LiveSharedBanner(profileId: p.id), const SizedBox(height: 14)],
               _Header(profile: p),
-              const SectionLabel('Records'),
+              SectionLabel('Records',
+                  trailing: RecordSortButton(
+                    sort: _sort,
+                    onChanged: (s) => setState(() => _sort = s),
+                    onReorder: () => context.push('/records/reorder?profile=${widget.profileId}'),
+                  )),
               AsyncView<List<VaultRecord>>(
                 value: records,
                 onRetry: () => ref.invalidate(recordsForProfileProvider(widget.profileId)),
@@ -137,7 +144,8 @@ class _ProfileScreenState extends ConsumerState<ProfileScreen> {
                   }
                   final usedCats = {for (final r in list) r.categoryId}.map((id) => catById[id]).whereType<Category>().toList()
                     ..sort((a, b) => a.sortOrder.compareTo(b.sortOrder));
-                  final shown = _categoryFilter == null ? list : list.where((r) => r.categoryId == _categoryFilter).toList();
+                  final shown = sortRecords(
+                      _categoryFilter == null ? list : list.where((r) => r.categoryId == _categoryFilter).toList(), _sort);
                   return Column(
                     crossAxisAlignment: CrossAxisAlignment.stretch,
                     children: [
@@ -198,16 +206,54 @@ class _Header extends ConsumerWidget {
       if (profile.bloodGroup != null) (Icons.bloodtype_rounded, 'Blood group', profile.bloodGroup!),
       if (profile.emergencyContact != null) (Icons.emergency_rounded, 'Emergency contact', profile.emergencyContact!),
     ];
+    final color = personColor(profile.id, Theme.of(context).colorScheme);
+    final records = (ref.watch(allRecordsProvider).valueOrNull ?? const <VaultRecord>[]).where((r) => r.profileId == profile.id).toList();
+    final expiring = records.where((r) => r.daysLeft != null && r.daysLeft! <= 90).length;
+    final cards = (ref.watch(cardsProvider).valueOrNull ?? const <BusinessCard>[]).where((x) => x.profileId == profile.id).length;
+    final notes = (ref.watch(notesProvider).valueOrNull ?? const <Note>[]).where((n) => n.profileId == profile.id).length;
     return Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
       const SizedBox(height: 4),
-      Center(child: PersonAvatar(profile: profile, radius: 44)),
-      const SizedBox(height: 12),
-      Row(mainAxisAlignment: MainAxisAlignment.center, children: [
-        Flexible(child: Text(profile.fullName, textAlign: TextAlign.center, style: Theme.of(context).textTheme.headlineMedium)),
-        if (!profile.isGroup) ...[const SizedBox(width: 10), BusinessCardsChip(profileId: profile.id)],
-      ]),
-      const SizedBox(height: 6),
-      Center(child: AppBadge(profile.isGroup ? '${profile.label} group' : profile.label, tone: Tone.accent)),
+      ColorHero(
+        color: color,
+        icon: profile.isGroup ? groupIcon(profile.groupType) : Icons.person_rounded,
+        child: Column(children: [
+          Container(
+            padding: const EdgeInsets.all(4),
+            decoration: BoxDecoration(color: c.surface, shape: BoxShape.circle, boxShadow: [
+              BoxShadow(color: color.withValues(alpha: 0.25), blurRadius: 18, offset: const Offset(0, 6)),
+            ]),
+            child: PersonAvatar(profile: profile, radius: 44),
+          ),
+          const SizedBox(height: 12),
+          Row(mainAxisAlignment: MainAxisAlignment.center, children: [
+            Flexible(child: Text(profile.fullName, textAlign: TextAlign.center, style: Theme.of(context).textTheme.headlineMedium)),
+            if (!profile.isGroup) ...[const SizedBox(width: 10), BusinessCardsChip(profileId: profile.id)],
+          ]),
+          const SizedBox(height: 6),
+          AppBadge(profile.isGroup ? '${profile.label} group' : profile.label, tone: Tone.accent),
+          const SizedBox(height: 16),
+          Row(children: [
+            Expanded(child: HeroStat(value: '${records.length}', label: 'Records', color: color)),
+            const SizedBox(width: 8),
+            Expanded(
+              child: HeroStat(
+                value: '$expiring',
+                label: 'Expiring',
+                color: expiring > 0 ? const Color(0xFFBA7517) : const Color(0xFF0F6E56),
+                onTap: () => context.go('/reminders'),
+              ),
+            ),
+            const SizedBox(width: 8),
+            Expanded(
+              child: profile.isGroup
+                  ? HeroStat(value: '${members.length}', label: 'Members', color: color)
+                  : HeroStat(value: '$cards', label: 'Cards', color: color, onTap: () => context.push('/profiles/${profile.id}/cards')),
+            ),
+            const SizedBox(width: 8),
+            Expanded(child: HeroStat(value: '$notes', label: 'Notes', color: color)),
+          ]),
+        ]),
+      ),
       if (profile.isGroup) ...[
         const SectionLabel('Members'),
         if (members.isEmpty)
@@ -241,11 +287,16 @@ class _Header extends ConsumerWidget {
           ),
       ],
       if (facts.isNotEmpty) ...[
-        const SizedBox(height: 16),
-        Group(children: [
-          for (final (icon, label, value) in facts)
-            AppRow(leading: IconTile(icon: icon, size: 34, color: c.muted), title: value, subtitle: label),
-        ]),
+        const SizedBox(height: 14),
+        LayoutBuilder(builder: (context, box) {
+          final cols = box.maxWidth < 520 ? 1 : 3;
+          final w = (box.maxWidth - 10 * (cols - 1)) / cols;
+          const tints = [Color(0xFFD85A30), Color(0xFFC52828), Color(0xFF185FA5)];
+          return Wrap(spacing: 10, runSpacing: 10, children: [
+            for (var i = 0; i < facts.length; i++)
+              SizedBox(width: w, child: _FactTile(icon: facts[i].$1, label: facts[i].$2, value: facts[i].$3, color: tints[i % tints.length])),
+          ]);
+        }),
       ],
       if (groups.isNotEmpty) ...[
         const SectionLabel('Groups'),
@@ -259,6 +310,38 @@ class _Header extends ConsumerWidget {
         ]),
       ],
     ]);
+  }
+}
+
+class _FactTile extends StatelessWidget {
+  const _FactTile({required this.icon, required this.label, required this.value, required this.color});
+  final IconData icon;
+  final String label;
+  final String value;
+  final Color color;
+
+  @override
+  Widget build(BuildContext context) {
+    final c = context.c;
+    return Container(
+      padding: const EdgeInsets.all(14),
+      decoration: BoxDecoration(color: c.surface, borderRadius: BorderRadius.circular(16), border: Border.all(color: c.line)),
+      child: Row(children: [
+        Container(
+          width: 38,
+          height: 38,
+          decoration: BoxDecoration(color: color.withValues(alpha: 0.12), borderRadius: BorderRadius.circular(12)),
+          child: Icon(icon, color: color, size: 20),
+        ),
+        const SizedBox(width: 12),
+        Expanded(
+          child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+            Text(label, style: TextStyle(color: c.muted, fontSize: 12.5)),
+            Text(value, maxLines: 2, overflow: TextOverflow.ellipsis, style: const TextStyle(fontWeight: FontWeight.w600, fontSize: 15)),
+          ]),
+        ),
+      ]),
+    );
   }
 }
 
