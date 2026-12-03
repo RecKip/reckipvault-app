@@ -50,7 +50,7 @@ Config: `app/lib/cloud/cloud_config.dart` (public identifiers only; access is co
 2. **Authentication**: Email/Password and Google providers enabled; `fahadrazacc.github.io` added to authorized domains. Google Drive API enabled (sync storage and backups). The web OAuth client allows `https://fahadrazacc.github.io`, `https://reckip-22a1f.firebaseapp.com` and `http://localhost`.
 3. **Android app** `app.reckip` registered with SHA-1 `7A:46:72:BA:34:D6:FF:66:A8:66:47:23:CC:D6:7D:A9:06:41:9A:10` (the committed test key). Add the Play Store key's SHA-1 there too when you publish.
 4. **iPhone app** `app.reckip` registered; its client ID is in the config, and the build adds the Google sign-in URL scheme.
-5. **Check**: `.github/workflows/cloud-check.yml` runs `app/tool/cloud_check.sh` whenever the config or rules change. It signs up a throwaway account, checks sign-in, Firestore and the rules, the contact form and the Drive API, then deletes the account.
+5. **Check**: `.github/workflows/cloud-check.yml` runs `app/tool/cloud_check.sh` whenever the config or rules change. It signs up throwaway accounts and checks sign-in, Firestore and the rules (own copy, usernames, live shares: owner, recipient, view-only, outsider), the contact form and the Drive API, then deletes the accounts.
 
 Read contact form messages in Firestore Database → `feedback`.
 
