@@ -134,8 +134,9 @@ def app_gradle(t):
              lambda s: re.sub(r"compileOptions\s*\{", "compileOptions {\n        isCoreLibraryDesugaringEnabled = true", s, count=1))
     t = re.sub(r"minSdk\s*=\s*flutter\.minSdkVersion", "minSdk = maxOf(flutter.minSdkVersion, 24)", t)
     signing = """    signingConfigs {
-        // Test key committed to the repo so every build installs over the last one.
-        // Use your own private upload key for the Play Store.
+        // Private key: GitHub secrets ANDROID_KEYSTORE_BASE64 + ANDROID_KEYSTORE_PASSWORD
+        // (the workflow writes the file and sets RECKIP_KEYSTORE). Without them the
+        // public test key in the repo is used, so local builds still work.
         create("test") {
             storeFile = file("../../tool/reckip-test.jks")
             storePassword = "reckip-test"
@@ -143,11 +144,22 @@ def app_gradle(t):
             keyPassword = "reckip-test"
             storeType = "pkcs12"
         }
+        create("upload") {
+            val ks = System.getenv("RECKIP_KEYSTORE")
+            if (ks != null) {
+                storeFile = file(ks)
+                storePassword = System.getenv("RECKIP_KEYSTORE_PASSWORD")
+                keyAlias = System.getenv("RECKIP_KEY_ALIAS") ?: "reckip"
+                keyPassword = System.getenv("RECKIP_KEYSTORE_PASSWORD")
+                storeType = "pkcs12"
+            }
+        }
     }
 
 """
     t = once(t, 'create("test")', lambda s: re.sub(r"(\n\s*buildTypes\s*\{)", "\n" + signing.rstrip("\n") + r"\1", s, count=1))
-    t = t.replace('signingConfig = signingConfigs.getByName("debug")', 'signingConfig = signingConfigs.getByName("test")')
+    t = t.replace('signingConfig = signingConfigs.getByName("debug")',
+                  'signingConfig = signingConfigs.getByName(if (System.getenv("RECKIP_KEYSTORE") != null) "upload" else "test")')
     t = once(t, "desugar_jdk_libs",
              lambda s: s.rstrip() + '\n\ndependencies {\n    coreLibraryDesugaring("com.android.tools:desugar_jdk_libs:2.1.4")\n    implementation("androidx.biometric:biometric:1.1.0")\n    implementation("androidx.core:core:1.13.1")\n}\n')
     return t
