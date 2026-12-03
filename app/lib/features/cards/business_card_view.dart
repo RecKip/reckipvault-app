@@ -54,63 +54,71 @@ class BusinessCardView extends ConsumerWidget {
                 : null,
           ),
           padding: EdgeInsets.all(18 * s),
-          child: Row(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
-            Expanded(
-              child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-                Row(children: [
-                  if (logo != null) ...[
-                    ClipRRect(
+          child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
+            // Top: the logo on the right; the company name only when there's no logo.
+            SizedBox(
+              height: 30 * s,
+              child: Row(children: [
+                if (logo == null && _has(card.company))
+                  Expanded(
+                    child: Text(card.company!,
+                        maxLines: 1,
+                        overflow: TextOverflow.ellipsis,
+                        style: TextStyle(color: fg, fontSize: 13 * s, fontWeight: FontWeight.w600, letterSpacing: 0.3)),
+                  )
+                else
+                  const Spacer(),
+                if (logo != null)
+                  ConstrainedBox(
+                    constraints: BoxConstraints(maxWidth: 120 * s),
+                    child: ClipRRect(
                       borderRadius: BorderRadius.circular(4 * s),
-                      child: Image.memory(logo, height: 26 * s, fit: BoxFit.contain),
+                      child: Image.memory(logo, height: 30 * s, fit: BoxFit.contain, alignment: Alignment.centerRight),
                     ),
-                    SizedBox(width: 8 * s),
-                  ],
-                  if (_has(card.company))
-                    Expanded(
-                      child: Text(card.company!,
-                          maxLines: 1,
-                          overflow: TextOverflow.ellipsis,
-                          style: TextStyle(color: fg, fontSize: 13 * s, fontWeight: FontWeight.w600, letterSpacing: 0.3)),
-                    ),
-                ]),
-                const Spacer(),
-                Text(card.fullName.isEmpty ? 'Your name' : card.fullName,
-                    maxLines: 1,
-                    overflow: TextOverflow.ellipsis,
-                    style: TextStyle(color: fg, fontSize: 20 * s, fontWeight: FontWeight.w600)),
-                if (_has(card.jobTitle))
-                  Text(card.jobTitle!,
-                      maxLines: 2, overflow: TextOverflow.ellipsis, style: TextStyle(color: muted, fontSize: 11.5 * s)),
-                SizedBox(height: 10 * s),
-                for (final (icon, text) in contacts.take(4))
-                  Padding(
-                    padding: EdgeInsets.only(top: 2 * s),
-                    child: Row(children: [
-                      Icon(icon, size: 11 * s, color: muted),
-                      SizedBox(width: 5 * s),
-                      Expanded(
-                        child: Text(text,
-                            maxLines: 1, overflow: TextOverflow.ellipsis, style: TextStyle(color: fg, fontSize: 10.5 * s)),
-                      ),
-                    ]),
                   ),
               ]),
             ),
-            if (showQr) ...[
-              SizedBox(width: 12 * s),
-              Column(mainAxisAlignment: MainAxisAlignment.end, children: [
-                Container(
-                  padding: EdgeInsets.all(5 * s),
-                  decoration: BoxDecoration(color: Colors.white, borderRadius: BorderRadius.circular(6 * s)),
-                  child: QrImageView(
-                    data: buildVCard(card),
-                    size: 82 * s,
-                    padding: EdgeInsets.zero,
-                    errorCorrectionLevel: QrErrorCorrectLevel.L,
-                  ),
+            Expanded(
+              child: Row(crossAxisAlignment: CrossAxisAlignment.end, children: [
+                Expanded(
+                  child: Column(crossAxisAlignment: CrossAxisAlignment.start, mainAxisAlignment: MainAxisAlignment.end, children: [
+                    Text(card.fullName.isEmpty ? 'Your name' : card.fullName,
+                        maxLines: 1,
+                        overflow: TextOverflow.ellipsis,
+                        style: TextStyle(color: fg, fontSize: 20 * s, fontWeight: FontWeight.w600)),
+                    if (_has(card.jobTitle))
+                      Text(card.jobTitle!,
+                          maxLines: 2, overflow: TextOverflow.ellipsis, style: TextStyle(color: muted, fontSize: 11.5 * s)),
+                    SizedBox(height: 10 * s),
+                    for (final (icon, text) in contacts.take(4))
+                      Padding(
+                        padding: EdgeInsets.only(top: 2 * s),
+                        child: Row(children: [
+                          Icon(icon, size: 11 * s, color: muted),
+                          SizedBox(width: 5 * s),
+                          Expanded(
+                            child: Text(text,
+                                maxLines: 1, overflow: TextOverflow.ellipsis, style: TextStyle(color: fg, fontSize: 10.5 * s)),
+                          ),
+                        ]),
+                      ),
+                  ]),
                 ),
+                if (showQr) ...[
+                  SizedBox(width: 12 * s),
+                  Container(
+                    padding: EdgeInsets.all(5 * s),
+                    decoration: BoxDecoration(color: Colors.white, borderRadius: BorderRadius.circular(6 * s)),
+                    child: QrImageView(
+                      data: buildVCard(card),
+                      size: 72 * s,
+                      padding: EdgeInsets.zero,
+                      errorCorrectionLevel: QrErrorCorrectLevel.L,
+                    ),
+                  ),
+                ],
               ]),
-            ],
+            ),
           ]),
         );
       }),

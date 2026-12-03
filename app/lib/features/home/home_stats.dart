@@ -23,7 +23,7 @@ class HomeStats extends StatelessWidget {
         const gap = 10.0;
         final w = (box.maxWidth - gap * (cols - 1)) / cols;
         return Wrap(spacing: gap, runSpacing: gap, children: [
-          for (final t in tiles) SizedBox(width: w, height: 104, child: _Tile(t)),
+          for (final t in tiles) SizedBox(width: w, height: 112, child: _Tile(t)),
         ]);
       });
 }
