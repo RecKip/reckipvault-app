@@ -10,7 +10,8 @@ import '../../data/repositories.dart';
 import '../../models/models.dart';
 import '../../widgets/common.dart';
 import '../../widgets/ui.dart';
-import '../cards/cards_strip.dart';
+import '../cards/person_cards.dart';
+import 'home_stats.dart';
 import 'key_documents_card.dart';
 
 /// Your own records at a glance. Family and groups live on the Profiles tab.
@@ -93,10 +94,6 @@ class HomeScreen extends ConsumerWidget {
             ),
         ]),
       ],
-      if (meId != null) ...[
-        const SectionLabel('My business cards'),
-        CardsStrip(profileId: meId),
-      ],
       const SectionLabel('Family and groups'),
       Material(
         color: c.surface,
@@ -155,6 +152,7 @@ class HomeScreen extends ConsumerWidget {
             PageHeader(
               subtitle: _greeting(),
               title: first.isEmpty ? 'Your records' : first,
+              titleTrailing: meId == null ? null : BusinessCardsChip(profileId: meId),
               actions: [
                 if (me != null)
                   InkWell(
@@ -196,22 +194,35 @@ class HomeScreen extends ConsumerWidget {
               ),
             ],
             const SizedBox(height: 14),
-            Row(children: [
-              Expanded(
-                child: StatTile(
-                  value: '${mine.length}',
-                  label: 'my records',
-                  onTap: meId == null ? null : () => context.push('/profiles/$meId'),
-                ),
+            HomeStats(tiles: [
+              HomeStat(
+                value: mine.length,
+                label: 'My records',
+                icon: Icons.folder_copy_rounded,
+                color: const Color(0xFF534AB7),
+                onTap: meId == null ? null : () => context.push('/profiles/$meId'),
               ),
-              const SizedBox(width: 10),
-              Expanded(
-                child: StatTile(value: '$next90', label: 'expiring', tone: next90 > 0 ? Tone.warn : null, onTap: () => context.go('/reminders')),
+              HomeStat(
+                value: next90,
+                label: next90 == 0 ? 'Nothing expiring' : 'Expiring soon',
+                icon: next90 == 0 ? Icons.verified_rounded : Icons.hourglass_bottom_rounded,
+                color: next90 == 0 ? const Color(0xFF0F6E56) : const Color(0xFFBA7517),
+                onTap: () => context.go('/reminders'),
               ),
-              const SizedBox(width: 10),
-              Expanded(child: StatTile(value: '${myNotes.length}', label: 'notes', onTap: () => context.go('/notes'))),
-              const SizedBox(width: 10),
-              Expanded(child: StatTile(value: '${others.length}', label: 'profiles', onTap: () => context.go('/people'))),
+              HomeStat(
+                value: myNotes.length,
+                label: 'Notes',
+                icon: Icons.sticky_note_2_rounded,
+                color: const Color(0xFF185FA5),
+                onTap: () => context.go('/notes'),
+              ),
+              HomeStat(
+                value: others.length,
+                label: 'Family & groups',
+                icon: Icons.diversity_3_rounded,
+                color: const Color(0xFF993556),
+                onTap: () => context.go('/people'),
+              ),
             ]),
             if (meId != null) ...[
               const SectionLabel('My key documents'),

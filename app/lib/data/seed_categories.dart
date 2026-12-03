@@ -145,6 +145,11 @@ const List<Map<String, dynamic>> seedCategories = [
         "type": "text"
       },
       {
+        "key": "router_username",
+        "label": "Router admin username",
+        "type": "text"
+      },
+      {
         "key": "router_password",
         "label": "Router admin password",
         "type": "secret"

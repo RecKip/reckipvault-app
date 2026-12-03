@@ -6,10 +6,13 @@ import '../core/theme.dart';
 
 /// Big page title used at the top of tab screens (no app bar).
 class PageHeader extends StatelessWidget {
-  const PageHeader({super.key, required this.title, this.subtitle, this.actions = const []});
+  const PageHeader({super.key, required this.title, this.subtitle, this.actions = const [], this.titleTrailing});
   final String title;
   final String? subtitle;
   final List<Widget> actions;
+
+  /// Shown right after the title (e.g. a business cards button next to a name).
+  final Widget? titleTrailing;
 
   @override
   Widget build(BuildContext context) {
@@ -24,7 +27,14 @@ class PageHeader extends StatelessWidget {
                 padding: const EdgeInsets.only(bottom: 2),
                 child: Text(subtitle!, style: TextStyle(color: c.muted, fontSize: 14, fontWeight: FontWeight.w500)),
               ),
-            Text(title, style: Theme.of(context).textTheme.headlineLarge),
+            if (titleTrailing == null)
+              Text(title, style: Theme.of(context).textTheme.headlineLarge)
+            else
+              Row(children: [
+                Flexible(child: Text(title, maxLines: 1, overflow: TextOverflow.ellipsis, style: Theme.of(context).textTheme.headlineLarge)),
+                const SizedBox(width: 10),
+                titleTrailing!,
+              ]),
           ]),
         ),
         for (final a in actions) Padding(padding: const EdgeInsets.only(left: 8), child: a),

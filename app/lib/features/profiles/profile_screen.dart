@@ -10,6 +10,7 @@ import '../../core/theme.dart';
 import '../../widgets/common.dart';
 import '../../widgets/ui.dart';
 import '../cards/cards_strip.dart';
+import '../cards/person_cards.dart';
 import '../notes/notes_screen.dart';
 import 'share_screen.dart';
 
@@ -201,7 +202,10 @@ class _Header extends ConsumerWidget {
       const SizedBox(height: 4),
       Center(child: PersonAvatar(profile: profile, radius: 44)),
       const SizedBox(height: 12),
-      Text(profile.fullName, textAlign: TextAlign.center, style: Theme.of(context).textTheme.headlineMedium),
+      Row(mainAxisAlignment: MainAxisAlignment.center, children: [
+        Flexible(child: Text(profile.fullName, textAlign: TextAlign.center, style: Theme.of(context).textTheme.headlineMedium)),
+        if (!profile.isGroup) ...[const SizedBox(width: 10), BusinessCardsChip(profileId: profile.id)],
+      ]),
       const SizedBox(height: 6),
       Center(child: AppBadge(profile.isGroup ? '${profile.label} group' : profile.label, tone: Tone.accent)),
       if (profile.isGroup) ...[

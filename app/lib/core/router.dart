@@ -7,6 +7,7 @@ import '../features/cloud/account_screen.dart';
 import '../features/sharing/sharing_screen.dart';
 import '../features/categories/category_editor_screen.dart';
 import '../features/cards/card_screen.dart';
+import '../features/cards/person_cards.dart';
 import '../features/backup/backup_screen.dart';
 import '../features/home/category_records_screen.dart';
 import '../features/home/home_screen.dart';
@@ -81,6 +82,10 @@ final routerProvider = Provider<GoRouter>((ref) {
           categoryId: s.uri.queryParameters['category'],
           presetType: s.uri.queryParameters['type'],
         ),
+      ),
+      GoRoute(
+        path: '/profiles/:id/cards',
+        builder: (_, s) => PersonCardsScreen(profileId: s.pathParameters['id']!),
       ),
       GoRoute(
         path: '/profiles/:id/cards/new',

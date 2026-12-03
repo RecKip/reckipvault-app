@@ -194,6 +194,40 @@ class LocalDb {
       if (categories.containsKey(id) || deleted.contains(id)) continue;
       await categories.put(id, jsonEncode({...c, 'built_in': true}));
     }
+    await _addNewBuiltInFields();
+  }
+
+  /// Fields added to built-in types in later versions: added once to types
+  /// already on the device (after the field they follow), never re-added if
+  /// the user removes them.
+  static const _newFields = {
+    'wifi': ['router_username'],
+  };
+
+  static Future<void> _addNewBuiltInFields() async {
+    final done = ((jsonDecode(meta.get('seed_fields_added') ?? '[]') as List)).cast<String>().toSet();
+    var changed = false;
+    for (final e in _newFields.entries) {
+      final seed = seedCategories.where((c) => c['id'] == e.key).firstOrNull;
+      final raw = categories.get(e.key);
+      for (final key in e.value) {
+        final tag = '${e.key}:$key';
+        if (done.contains(tag)) continue;
+        done.add(tag);
+        changed = true;
+        if (seed == null || raw == null) continue;
+        final cat = Map<String, dynamic>.from(jsonDecode(raw) as Map);
+        final fields = [for (final f in (cat['field_schema'] as List? ?? const [])) Map<String, dynamic>.from(f as Map)];
+        if (fields.any((f) => f['key'] == key)) continue;
+        final seedFields = (seed['field_schema'] as List).cast<Map>();
+        final i = seedFields.indexWhere((f) => f['key'] == key);
+        final before = i > 0 ? seedFields[i - 1]['key'] : null;
+        final at = fields.indexWhere((f) => f['key'] == before);
+        fields.insert(at < 0 ? fields.length : at + 1, Map<String, dynamic>.from(seedFields[i]));
+        await categories.put(e.key, jsonEncode({...cat, 'field_schema': fields}));
+      }
+    }
+    if (changed) await meta.put('seed_fields_added', jsonEncode(done.toList()));
   }
 
   /// Boxes that hold rows (everything except file bytes and meta).

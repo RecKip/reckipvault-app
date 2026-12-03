@@ -20,6 +20,13 @@ class CategoryRecordsScreen extends ConsumerWidget {
     final records = ref.watch(recordsForCategoryProvider(categoryId));
     return Scaffold(
       appBar: AppBar(title: Text(cat?.name ?? 'Category')),
+      floatingActionButton: records.valueOrNull?.isNotEmpty ?? false
+          ? FloatingActionButton.extended(
+              onPressed: () => context.push('/records/new?category=$categoryId'),
+              icon: const Icon(Icons.add_rounded),
+              label: const Text('Add record'),
+            )
+          : null,
       body: AsyncView<List<VaultRecord>>(
         value: records,
         onRetry: () => ref.invalidate(recordsForCategoryProvider(categoryId)),
@@ -36,7 +43,7 @@ class CategoryRecordsScreen extends ConsumerWidget {
                   ),
                 ),
               )
-            : PageBody(padding: const EdgeInsets.fromLTRB(18, 8, 18, 40), children: [
+            : PageBody(padding: const EdgeInsets.fromLTRB(18, 8, 18, 110), children: [
                 Group(children: [for (final r in list) RecordTile(record: r, showPerson: true)]),
               ]),
       ),

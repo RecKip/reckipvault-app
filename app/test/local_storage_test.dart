@@ -196,4 +196,22 @@ void main() {
     expect(CloudCrypto.isLegacy(oldSalt), isTrue);
     expect(await (await CloudCrypto.unwrap(oldSalt, oldWrapped, '1234'))!.extractBytes(), await key.extractBytes());
   });
+
+  test('new built-in fields reach types already on the device, once', () async {
+    // A device from before: Wi-Fi type without the router username.
+    final raw = Map<String, dynamic>.from(jsonDecode(LocalDb.categories.get('wifi')!) as Map);
+    raw['field_schema'] = [for (final f in raw['field_schema'] as List) if ((f as Map)['key'] != 'router_username') f];
+    await LocalDb.categories.put('wifi', jsonEncode(raw));
+    await LocalDb.meta.delete('seed_fields_added');
+    await LocalDb.seedBuiltInCategories();
+    final keys = (await CategoriesRepository().get('wifi')).fields.map((f) => f.key).toList();
+    expect(keys.indexOf('router_username'), keys.indexOf('router') + 1, reason: 'added right after the router address');
+    // Removed by the user: not added back.
+    final cat = await CategoriesRepository().get('wifi');
+    await CategoriesRepository().update('wifi', {
+      'field_schema': [for (final f in cat.fields) if (f.key != 'router_username') f.toMap()],
+    });
+    await LocalDb.seedBuiltInCategories();
+    expect((await CategoriesRepository().get('wifi')).fields.any((f) => f.key == 'router_username'), isFalse);
+  });
 }
