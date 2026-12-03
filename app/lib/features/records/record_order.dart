@@ -11,6 +11,7 @@ import '../../widgets/ui.dart';
 /// How record lists are ordered (remembered on this device).
 enum RecordSort {
   custom('My order', Icons.drag_indicator_rounded),
+  date('Date, newest first', Icons.calendar_month_rounded),
   expiry('Expiry date', Icons.event_rounded),
   name('Name', Icons.sort_by_alpha_rounded),
   recent('Recently changed', Icons.history_rounded);
@@ -31,6 +32,15 @@ int _byExpiry(VaultRecord a, VaultRecord b) {
   return b.updatedAt.compareTo(a.updatedAt);
 }
 
+/// Newest record date first; undated records after, by expiry.
+int _byDate(VaultRecord a, VaultRecord b) {
+  final da = a.recordDate, db = b.recordDate;
+  if (da != null && db != null) return db.compareTo(da);
+  if (da != null) return -1;
+  if (db != null) return 1;
+  return _byExpiry(a, b);
+}
+
 List<VaultRecord> sortRecords(List<VaultRecord> list, RecordSort sort, {bool inCategory = false}) {
   final out = [...list];
   switch (sort) {
@@ -40,8 +50,10 @@ List<VaultRecord> sortRecords(List<VaultRecord> list, RecordSort sort, {bool inC
         if (ia != null && ib != null) return ia.compareTo(ib);
         if (ia != null) return -1;
         if (ib != null) return 1;
-        return _byExpiry(a, b);
+        return _byDate(a, b);
       });
+    case RecordSort.date:
+      out.sort(_byDate);
     case RecordSort.expiry:
       out.sort(_byExpiry);
     case RecordSort.name:

@@ -140,6 +140,9 @@ class Category {
   final String icon;
   final String color;
   final List<FieldDef> fields;
+
+  /// Types with a "Date" field list newest first by default (e.g. medical records).
+  bool get datedRecords => fields.any((f) => f.key == 'record_date');
   final int sortOrder;
 
   /// What the record's main date means here: "Card expiry", "Next due date"…
@@ -234,6 +237,9 @@ class VaultRecord {
     this.notes,
     this.profileName,
   });
+
+  /// When this record happened (a visit, a report…): its "Date" field, else the issue date.
+  DateTime? get recordDate => DateTime.tryParse('${fields['record_date'] ?? ''}') ?? issueDate;
 
   int? get daysLeft {
     if (expiryDate == null) return null;

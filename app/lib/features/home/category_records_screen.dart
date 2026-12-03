@@ -19,7 +19,7 @@ class CategoryRecordsScreen extends ConsumerStatefulWidget {
 }
 
 class _CategoryRecordsScreenState extends ConsumerState<CategoryRecordsScreen> {
-  RecordSort _sort = RecordSort.saved;
+  RecordSort? _sort;
   String? _person; // filter by profile id
 
   void _add() => context.push('/records/new?category=${widget.categoryId}');
@@ -32,6 +32,7 @@ class _CategoryRecordsScreenState extends ConsumerState<CategoryRecordsScreen> {
     final profiles = {for (final p in ref.watch(profilesProvider).valueOrNull ?? const <Profile>[]) p.id: p};
     final color = cat == null ? c.accent : hexColor(cat.color);
     final icon = categoryIcon(cat?.icon ?? 'folder');
+    final sort = _sort ?? ((cat?.datedRecords ?? false) && RecordSort.saved == RecordSort.custom ? RecordSort.date : RecordSort.saved);
 
     return Scaffold(
       appBar: AppBar(title: Text(cat?.name ?? 'Records')),
@@ -47,7 +48,7 @@ class _CategoryRecordsScreenState extends ConsumerState<CategoryRecordsScreen> {
           final people = [for (final id in {for (final r in list) r.profileId}) if (profiles[id] != null) profiles[id]!];
           final expiring = list.where((r) => r.daysLeft != null && r.daysLeft! <= 90).length;
           final filtered = _person == null ? list : list.where((r) => r.profileId == _person).toList();
-          final shown = sortRecords(filtered, _sort, inCategory: true);
+          final shown = sortRecords(filtered, sort, inCategory: true);
           return PageBody(padding: const EdgeInsets.fromLTRB(18, 8, 18, 110), children: [
             ColorHero(
               color: color,
@@ -139,7 +140,7 @@ class _CategoryRecordsScreenState extends ConsumerState<CategoryRecordsScreen> {
               ],
               SectionLabel('Records',
                   trailing: RecordSortButton(
-                    sort: _sort,
+                    sort: sort,
                     onChanged: (s) => setState(() => _sort = s),
                     onReorder: () => context.push('/records/reorder?category=${widget.categoryId}'),
                   )),

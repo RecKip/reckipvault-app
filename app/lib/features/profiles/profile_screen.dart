@@ -168,7 +168,10 @@ class _ProfileScreenState extends ConsumerState<ProfileScreen> {
                                 child: ChoiceChip(
                                   label: Text(c.name),
                                   selected: _categoryFilter == c.id,
-                                  onSelected: (_) => setState(() => _categoryFilter = c.id),
+                                  onSelected: (_) => setState(() {
+                                    _categoryFilter = c.id;
+                                    if (c.datedRecords && _sort == RecordSort.custom) _sort = RecordSort.date;
+                                  }),
                                 ),
                               ),
                           ],

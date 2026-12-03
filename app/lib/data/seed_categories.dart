@@ -665,6 +665,11 @@ const List<Map<String, dynamic>> seedCategories = [
     "sort_order": 20,
     "field_schema": [
       {
+        "key": "record_date",
+        "label": "Date",
+        "type": "date"
+      },
+      {
         "key": "record_type",
         "label": "Record type",
         "type": "select",

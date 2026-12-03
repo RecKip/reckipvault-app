@@ -62,6 +62,7 @@ class _RecordFormScreenState extends ConsumerState<RecordFormScreen> {
     super.initState();
     _categoryId = widget.categoryId;
     _profileId = (widget.profileId?.isEmpty ?? true) ? null : widget.profileId;
+    if (widget.recordId == null) _values['record_date'] = DateTime.now().toIso8601String().substring(0, 10);
     final t = widget.presetType;
     if (t != null && t.isNotEmpty) {
       _values['document_type'] = t;

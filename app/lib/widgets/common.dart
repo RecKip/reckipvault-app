@@ -153,7 +153,12 @@ class RecordTile extends ConsumerWidget {
     final cat = ref.watch(categoryByIdProvider)[record.categoryId];
     final subtitle = [
       if (showPerson && record.profileName != null) record.profileName!,
-      if (record.expiryDate != null) '${cat?.dateVerb ?? 'Expires'} ${fmtShort(record.expiryDate)}' else cat?.name ?? '',
+      if (record.expiryDate != null)
+        '${cat?.dateVerb ?? 'Expires'} ${fmtShort(record.expiryDate)}'
+      else if ((cat?.datedRecords ?? false) && record.recordDate != null)
+        fmtDate(record.recordDate)
+      else
+        cat?.name ?? '',
     ].where((s) => s.isNotEmpty).join('  ·  ');
     return AppRow(
       leading: CategoryIcon(category: cat),

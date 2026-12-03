@@ -202,6 +202,7 @@ class LocalDb {
   /// the user removes them.
   static const _newFields = {
     'wifi': ['router_username'],
+    'medical': ['record_date'],
   };
 
   static Future<void> _addNewBuiltInFields() async {
@@ -223,7 +224,7 @@ class LocalDb {
         final i = seedFields.indexWhere((f) => f['key'] == key);
         final before = i > 0 ? seedFields[i - 1]['key'] : null;
         final at = fields.indexWhere((f) => f['key'] == before);
-        fields.insert(at < 0 ? fields.length : at + 1, Map<String, dynamic>.from(seedFields[i]));
+        fields.insert(i == 0 ? 0 : (at < 0 ? fields.length : at + 1), Map<String, dynamic>.from(seedFields[i]));
         await categories.put(e.key, jsonEncode({...cat, 'field_schema': fields}));
       }
     }
