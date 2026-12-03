@@ -14,7 +14,7 @@ import '../../core/theme.dart';
   }
 
   return switch (s.status) {
-    CloudStatus.notConfigured || CloudStatus.signedOut => ('Not syncing: sign in to sync', Icons.cloud_off_rounded, c.muted, true),
+    CloudStatus.notConfigured || CloudStatus.signedOut => ('Not syncing: sign in to sync', Icons.cloud_off_rounded, c.muted, false),
     CloudStatus.needsPin => ('Enter your sync PIN to sync', Icons.pin_rounded, c.warn, true),
     CloudStatus.needsApproval => ('Waiting for approval on your other device', Icons.devices_rounded, c.warn, true),
     CloudStatus.needsDrive => ('Reconnect Google Drive to sync', Icons.add_to_drive_rounded, c.warn, true),
