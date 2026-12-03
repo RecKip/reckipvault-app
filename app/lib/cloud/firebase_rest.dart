@@ -184,6 +184,8 @@ class FirebaseRest implements CloudApi {
     }
   }
 
+  static bool _noDatabase(String text) => text.contains('does not exist for project') || text.contains('database (default) does not exist');
+
   static CloudError _dbError(http.Response r) {
     var status = '', message = '';
     try {
@@ -191,7 +193,7 @@ class FirebaseRest implements CloudApi {
       status = '${e['status']}';
       message = '${e['message']}';
     } catch (_) {}
-    if (message.contains('database') && (status == 'NOT_FOUND' || status == 'FAILED_PRECONDITION')) {
+    if (_noDatabase(message)) {
       return CloudError('The cloud database is not created yet (Firebase → Firestore Database → Create database).', code: 'no-database');
     }
     if (status == 'PERMISSION_DENIED') {
@@ -203,7 +205,9 @@ class FirebaseRest implements CloudApi {
   @override
   Future<Map<String, dynamic>?> getDoc(String path) async {
     final r = await _send('GET', path);
-    if (r.statusCode == 404 && !r.body.contains('database')) return null;
+    // A missing document is normal (e.g. a new account). Only "the database
+    // (default) does not exist" means Firestore isn't set up.
+    if (r.statusCode == 404 && !_noDatabase(r.body)) return null;
     if (r.statusCode >= 400) throw _dbError(r);
     final fields = Map<String, dynamic>.from(((jsonDecode(r.body) as Map)['fields'] as Map?) ?? const {});
     return {for (final f in fields.entries) f.key: _decode(f.value as Map)};
