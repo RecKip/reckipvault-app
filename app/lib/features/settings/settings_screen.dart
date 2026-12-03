@@ -314,6 +314,20 @@ class _SettingsScreenState extends ConsumerState<SettingsScreen> {
           const SectionLabel('About'),
           Group(children: [
             AppRow(
+              leading: const IconTile(icon: Icons.ios_share_rounded, size: 34, color: Color(0xFF534AB7)),
+              title: 'Share RecKip',
+              subtitle: 'Invite someone to install it: QR code or link',
+              chevron: true,
+              onTap: () => context.push('/share-app'),
+            ),
+            AppRow(
+              leading: const IconTile(icon: Icons.chat_bubble_rounded, size: 34, color: Color(0xFF185FA5)),
+              title: 'Feedback & contact',
+              subtitle: 'Send an idea, a problem or a question',
+              chevron: true,
+              onTap: () => context.push('/feedback'),
+            ),
+            AppRow(
               leading: const IconTile(icon: Icons.info_rounded, size: 34),
               title: 'RecKip $appVersion',
               subtitle: 'Records are on this ${kIsWeb ? 'browser' : 'device'}; with an account, also encrypted in your own Google Drive.',

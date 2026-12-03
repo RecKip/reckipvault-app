@@ -9,6 +9,8 @@ import '../features/categories/category_editor_screen.dart';
 import '../features/cards/card_screen.dart';
 import '../features/cards/person_cards.dart';
 import '../features/records/record_order.dart';
+import '../features/about/share_app_screen.dart';
+import '../features/about/feedback_screen.dart';
 import '../features/backup/backup_screen.dart';
 import '../features/home/category_records_screen.dart';
 import '../features/home/home_screen.dart';
@@ -100,6 +102,8 @@ final routerProvider = Provider<GoRouter>((ref) {
         path: '/cards/:id/edit',
         builder: (_, s) => CardEditorScreen(cardId: s.pathParameters['id']),
       ),
+      GoRoute(path: '/share-app', builder: (_, __) => const ShareAppScreen()),
+      GoRoute(path: '/feedback', builder: (_, __) => const FeedbackScreen()),
       GoRoute(
         path: '/records/reorder',
         builder: (_, s) => ReorderRecordsScreen(

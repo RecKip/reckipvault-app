@@ -16,7 +16,7 @@ service cloud.firestore {
         && request.resource.data.message.size() > 0 && request.resource.data.message.size() <= 2000
         && request.resource.data.name is string && request.resource.data.name.size() <= 100
         && request.resource.data.email is string && request.resource.data.email.size() <= 200
-        && request.resource.data.source == 'website'
+        && request.resource.data.source in ['website', 'app']
         && request.resource.data.createdAt is timestamp;
       allow read, update, delete: if false;
     }

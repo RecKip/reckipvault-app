@@ -447,7 +447,7 @@ class HeroStat extends StatelessWidget {
           padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 10),
           child: Column(children: [
             Text(value, style: TextStyle(fontFamily: headingFont, fontSize: 20, fontWeight: FontWeight.w700, color: dark ? Color.lerp(color, Colors.white, 0.5) : color)),
-            Text(label, maxLines: 1, overflow: TextOverflow.ellipsis, style: TextStyle(fontSize: 12, color: c.muted, fontWeight: FontWeight.w500)),
+            FittedBox(fit: BoxFit.scaleDown, child: Text(label, maxLines: 1, style: TextStyle(fontSize: 12, color: c.muted, fontWeight: FontWeight.w500))),
           ]),
         ),
       ),
