@@ -25,6 +25,14 @@ One Flutter codebase that runs as a website and as Android and iPhone apps. Same
 - **Back up and restore**: one JSON file with every record and attachment; restore by adding to or replacing what's on the device.
 - **Lock**: Face ID / fingerprint on phones after 60 s in the background. On Android the app asks for the fingerprint sensor (a strong biometric) when one is set up, so phones that also have face unlock don't offer only face.
 
+## Security
+- **On the device:** everything (records, notes, files, settings, keys) is stored AES-256 encrypted. Phones keep the key in the Android Keystore / iOS Keychain; the web app locks it with your PIN (PBKDF2 600k + AES-GCM), so nothing opens before the PIN. Only the PIN check, lock timer and theme are unencrypted. Android app data is excluded from Android backups.
+- **In the cloud:** a random data key encrypts everything; the cloud only stores it locked with your PIN using **Argon2id** (19 MiB, 2 passes). Sync needs a **6-digit PIN**. Keys locked by earlier versions (PBKDF2) still open and are re-locked with Argon2id.
+- **Backup files:** protected with a password (Argon2id + AES-256-GCM) unless you choose otherwise.
+- **New devices:** a new device must be **approved** from one you already use (or approves itself after 24 hours with no other device). Your devices get an alert on every new sign-in; **Account and sync → Your devices** lets you approve, decline, sign out a device, or sign it out and erase it. Alerts appear when the app is opened or comes back to the screen (no server push on the free plan).
+- **Signing:** the Android build signs with a private key from GitHub secrets `ANDROID_KEYSTORE_BASE64` and `ANDROID_KEYSTORE_PASSWORD` (alias `reckip`); without them it falls back to the public test key and shows a warning. Both keys' SHA-1 are registered in Firebase.
+- **Not yet:** email codes or authenticator-app MFA (needs Firebase's Blaze plan); an independent security review.
+
 ## Firebase (own project)
 
 RecKip has its **own Firebase project, `reckip-22a1f`** ([console](https://console.firebase.google.com/project/reckip-22a1f)), kept separate from Ledgerly (`ledgerly-f2170`) and PassKey Vault (`passkey-vault-dc071`) so each app can be managed, billed and handed over on its own. Sign-in, rules and the contact form follow the same pattern in all three; RecKip differs in keeping the synced data in each user's own Google Drive:
@@ -57,7 +65,6 @@ Read contact form messages in Firestore Database → `feedback`.
 
 ## Not in this version yet
 - **Apple Wallet / Google Wallet passes**: need a server to sign the pass. The pass builder in `supabase/functions/` is ready and tested for when the server comes back.
-- **Encrypted backup files** (Google Drive backups are encrypted; saved backup files aren't yet).
 
 ## Builds (GitHub Actions, on every push to `main`)
 - **Android**: `.github/workflows/android-apk.yml` runs analysis and tests, builds a release APK signed with the committed test key (so each build installs over the last and keeps your data), and publishes it as a GitHub Release. Use your own private key for the Play Store.
