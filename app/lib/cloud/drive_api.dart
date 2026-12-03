@@ -26,7 +26,7 @@ abstract class BlobStore {
 
 /// Google Drive REST calls with the app-folder permission.
 class DriveApi {
-  static const scope = 'https://www.googleapis.com/auth/drive.appdata';
+  static const scope = GoogleAuth.driveScope;
   static String? _token;
   static DateTime _until = DateTime(0);
 
@@ -59,14 +59,23 @@ class DriveApi {
     if (r.statusCode == 404) throw CloudError('A file is missing in Google Drive.', code: 'drive-missing');
     if (r.statusCode >= 400) {
       final b = r.body;
-      if (b.contains('insufficient') || b.contains('ACCESS_TOKEN_SCOPE_INSUFFICIENT')) {
-        _token = null;
-        throw CloudError('Allow RecKip to use its Google Drive folder to keep syncing.', code: 'drive-reconnect');
+      var reason = '';
+      try {
+        reason = '${((jsonDecode(b) as Map)['error'] as Map)['message']}';
+      } catch (_) {}
+      if (b.contains('accessNotConfigured') || b.contains('SERVICE_DISABLED') || b.contains('has not been used in project')) {
+        throw CloudError('Google Drive is not turned on for RecKip yet. Please try again in a few minutes.', code: 'drive-disabled');
       }
       if (b.contains('storageQuotaExceeded')) throw CloudError('Your Google Drive is full.', code: 'drive-full');
-      throw CloudError(r.statusCode == 403
-          ? 'Google Drive refused access. Make sure the Google Drive API is turned on for the RecKip project.'
-          : 'Google Drive error (${r.statusCode}).');
+      // The token is missing the Drive permission (e.g. cached from before it was allowed).
+      final scopeProblem = b.contains('insufficient') || b.contains('SCOPE_INSUFFICIENT') || reason.contains('scopes') || reason.contains('spaces');
+      if (scopeProblem) {
+        _token = null;
+        await GoogleAuth.clearCache();
+        if (!retried) return call(method, url, headers: headers, body: body, interactive: interactive, retried: true);
+        throw CloudError('Allow RecKip to use its Google Drive folder to keep syncing.', code: 'drive-reconnect');
+      }
+      throw CloudError(reason.isEmpty ? 'Google Drive error (${r.statusCode}).' : 'Google Drive: $reason');
     }
     return r;
   }

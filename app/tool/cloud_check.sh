@@ -94,7 +94,10 @@ fi
 code=$(call "https://www.googleapis.com/drive/v3/files?key=$KEY")
 if grep -q "accessNotConfigured\|SERVICE_DISABLED\|has not been used" /tmp/out.json; then
   bad "Google Drive API is not turned on (Google Cloud console → APIs & Services → enable Google Drive API)" "$(head -c 300 /tmp/out.json)"
-else ok "Google Drive API is turned on"; fi
+else
+  # Without a real Google sign-in, Drive answers the same whether the API is on or off.
+  echo "INFO  Google Drive API: can't be confirmed without a Google sign-in; check it's Enabled in Google Cloud console → APIs & Services"
+fi
 
 [ -n "$TOKEN" ] && call -X POST "$AUTH:delete?key=$KEY" -H 'Content-Type: application/json' -d "{\"idToken\":\"$TOKEN\"}" >/dev/null && echo "      (test account deleted)"
 echo "RESULT: $pass passed, $fail failed"

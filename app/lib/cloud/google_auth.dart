@@ -6,6 +6,8 @@ import 'firebase_rest.dart';
 
 /// Google sign-in, used for "Continue with Google" and for Google Drive backups.
 class GoogleAuth {
+  static const driveScope = 'https://www.googleapis.com/auth/drive.appdata';
+
   static GoogleSignIn? _g;
 
   static bool get _ios => !kIsWeb && defaultTargetPlatform == TargetPlatform.iOS;
@@ -22,7 +24,9 @@ class GoogleAuth {
 
   static GoogleSignIn get _client => _g ??= GoogleSignIn(
         clientId: kIsWeb ? CloudConfig.webClientId : (_ios ? CloudConfig.iosClientId : null),
-        scopes: const ['email'],
+        // RecKip keeps synced data in the user's Drive app folder, so ask for it
+        // up front: every token then carries the Drive permission.
+        scopes: const ['email', driveScope],
       );
 
   /// A Google access token, signing in if needed. [scopes] adds permissions
@@ -65,6 +69,13 @@ class GoogleAuth {
       throw CloudError('Google did not return a sign-in token.');
     }
     return token;
+  }
+
+  /// Forgets cached tokens (e.g. one issued before Drive was allowed).
+  static Future<void> clearCache() async {
+    try {
+      await _g?.currentUser?.clearAuthCache();
+    } catch (_) {}
   }
 
   static Future<void> signOut() async {
