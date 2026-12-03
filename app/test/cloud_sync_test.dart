@@ -90,7 +90,9 @@ void main() {
       await cloud.connectDrive();
       expect(cloud.status, CloudStatus.synced, reason: cloud.error);
 
-      expect(fake.docs.keys.toList(), ['users/uid-1'], reason: 'Firestore only keeps a pointer');
+      expect(fake.docs.keys.where((k) => !k.startsWith('users/uid-1/devices/')).toList(), ['users/uid-1'],
+          reason: 'Firestore only keeps a pointer (and the device list)');
+      expect(cloud.devices.single.approved, isTrue, reason: "the account's first device is approved");
       expect(fake.docs['users/uid-1']!['driveAccount'], 'alex@gmail.com');
       expect(drive.named('reckip-sync-').length, 1);
       expect(drive.named('reckip-file-').length, 1);
@@ -110,6 +112,13 @@ void main() {
       expect(cloud.remoteExists, isTrue);
       expect(await cloud.connect('555555'), isFalse, reason: 'needs the account\'s PIN');
       expect(await cloud.connect('123456'), isTrue);
+      expect(cloud.status, CloudStatus.needsApproval, reason: 'a new device waits for approval');
+      expect(cloud.thisDevice!.pending, isTrue);
+      final pendingKey = fake.docs.keys.firstWhere((k) => k.contains('/devices/') && fake.docs[k]!['status'] == 'pending');
+      await cloud.checkApproval();
+      expect(cloud.status, CloudStatus.needsApproval);
+      fake.docs[pendingKey] = {...fake.docs[pendingKey]!, 'status': 'approved'}; // approved on device A
+      await cloud.checkApproval();
       expect(cloud.status, CloudStatus.needsDrive);
       expect(cloud.driveAccountHint, 'alex@gmail.com');
       drive.email = 'someone-else@gmail.com';
@@ -138,6 +147,8 @@ void main() {
       await cloud.syncNow();
       expect(cloud.status, CloudStatus.synced, reason: cloud.error);
       expect((await RecordsRepository().all()).map((r) => r.title).toSet(), {'Library card'});
+      expect(cloud.devices.length, 2, reason: 'A sees both devices');
+      expect(cloud.devices.every((d) => d.approved), isTrue);
       expect(LocalDb.files.length, 0, reason: 'the deleted record\'s file is gone here too');
       expect(drive.named('reckip-file-'), isEmpty, reason: 'and from Google Drive');
       expect(drive.named('reckip-sync-').length, 1, reason: 'old snapshots are tidied up');

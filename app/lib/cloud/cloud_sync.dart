@@ -9,14 +9,16 @@ import 'package:flutter/widgets.dart';
 import '../core/settings.dart';
 import '../data/local_db.dart';
 import 'cloud_config.dart';
+import '../core/notifications.dart';
 import 'cloud_crypto.dart';
+import 'devices.dart';
 import 'drive_api.dart';
 import 'firebase_rest.dart';
 import 'google_auth.dart';
 import 'merge.dart';
 import 'share_sync.dart';
 
-enum CloudStatus { notConfigured, signedOut, needsPin, needsDrive, syncing, synced, error }
+enum CloudStatus { notConfigured, signedOut, needsPin, needsApproval, needsDrive, syncing, synced, error }
 
 /// Keeps this device and the account's encrypted cloud copy in step.
 ///
@@ -73,6 +75,17 @@ class CloudSync extends ChangeNotifier with WidgetsBindingObserver {
 
   /// Files over [maxFileBytes] stay on this device (and in backup files).
   int skippedFiles = 0;
+
+  /// Devices signed in to this account (after the last sync).
+  List<DeviceEntry> devices = const [];
+
+  /// This device's entry (pending while it waits for approval).
+  DeviceEntry? thisDevice;
+
+  /// Other devices waiting for you to approve them.
+  List<DeviceEntry> get waitingDevices => [for (final d in devices) if (d.pending && d.id != _deviceId()) d];
+
+  Timer? _approvalPoll;
 
   /// Live shares you own or that were shared with you (after the last sync).
   List<ShareInfo> shares = const [];
@@ -245,6 +258,15 @@ class CloudSync extends ChangeNotifier with WidgetsBindingObserver {
     _key = key;
     pinChangedElsewhere = false;
     driveAccountHint = head?['driveAccount'] as String?;
+    if (!await _registerDevice(firstSetup: head == null)) {
+      _waitForApproval();
+      return true;
+    }
+    return _afterApproved();
+  }
+
+  Future<bool> _afterApproved() async {
+    _approvalPoll?.cancel();
     _begin();
     try {
       await _checkDrive(await store.account());
@@ -314,6 +336,11 @@ class CloudSync extends ChangeNotifier with WidgetsBindingObserver {
   Future<void> signOut() async {
     _stop();
     await _chain.catchError((_) {});
+    if (user != null) {
+      try {
+        await api.deleteDoc('$_devicesPath/${_deviceId()}');
+      } catch (_) {}
+    }
     await _reset();
   }
 
@@ -330,6 +357,9 @@ class CloudSync extends ChangeNotifier with WidgetsBindingObserver {
     driveAccountHint = null;
     shares = const [];
     shareError = null;
+    devices = const [];
+    thisDevice = null;
+    _approvalPoll?.cancel();
     lastSync = null;
     _set(configured ? CloudStatus.signedOut : CloudStatus.notConfigured);
   }
@@ -397,6 +427,7 @@ class CloudSync extends ChangeNotifier with WidgetsBindingObserver {
         user = await api.resume(user!);
         _resumed = true;
       }
+      if (!await _checkThisDevice()) return;
       final st = _state();
       final base = st.$1 == user!.uid ? st.$2 : SyncBase.empty();
       final local = await _readLocal();
@@ -449,6 +480,7 @@ class CloudSync extends ChangeNotifier with WidgetsBindingObserver {
       }
       lastSync = DateTime.now();
       await _syncShares();
+      await _checkOtherDevices();
       if (changedHere) {
         applied.value++;
         Settings.instance.reload();
@@ -577,6 +609,156 @@ class CloudSync extends ChangeNotifier with WidgetsBindingObserver {
       _applying = false;
     }
     return changed;
+  }
+
+  // ------------------------------------------------------------ devices
+  String get _devicesPath => '$_root/devices';
+
+  Future<void> _putDevice(String id, Map<String, dynamic> fields) => api.setDoc('$_devicesPath/$id', fields);
+
+  /// Adds this device to the account. Approved straight away when it's the
+  /// account's first device (or was already syncing before approvals existed);
+  /// otherwise it waits for approval from another device.
+  Future<bool> _registerDevice({required bool firstSetup}) async {
+    final id = _deviceId();
+    final list = [for (final (k, d) in await api.listDocs(_devicesPath)) DeviceEntry(k, d)];
+    devices = list;
+    final mine = list.where((d) => d.id == id).firstOrNull;
+    if (mine != null && mine.status != 'denied' && mine.status != 'revoked') {
+      thisDevice = mine;
+      return mine.approved;
+    }
+    final (name, platform) = await thisDeviceName();
+    final now = DateTime.now().millisecondsSinceEpoch;
+    final auto = firstSetup || !list.any((d) => d.approved);
+    final doc = {
+      'name': name,
+      'platform': platform,
+      'status': auto ? 'approved' : 'pending',
+      'createdAt': now,
+      'lastSeen': now,
+      if (auto) 'approvedBy': firstSetup ? 'first device' : 'only device',
+    };
+    await _putDevice(id, doc);
+    thisDevice = DeviceEntry(id, doc);
+    devices = [...list.where((d) => d.id != id), thisDevice!];
+    return auto;
+  }
+
+  void _waitForApproval() {
+    _set(CloudStatus.needsApproval);
+    _approvalPoll?.cancel();
+    if (autoSync) _approvalPoll = Timer.periodic(const Duration(seconds: 15), (_) => checkApproval());
+  }
+
+  /// Pending device: checks whether another device approved it yet.
+  Future<void> checkApproval() async {
+    if (user == null || _key == null) return;
+    final d = await api.getDoc('$_devicesPath/${_deviceId()}');
+    if (d == null) return;
+    thisDevice = DeviceEntry(_deviceId(), d);
+    if (thisDevice!.approved) {
+      await _afterApproved();
+    } else if (thisDevice!.status == 'denied') {
+      await _reset();
+      _set(CloudStatus.signedOut, 'This sign-in was declined on another device.');
+    } else {
+      notifyListeners();
+    }
+  }
+
+  /// Pending for 24 hours with no other device to approve it: approve itself.
+  Future<void> approveSelfAfterWait() async {
+    final me = thisDevice;
+    if (me == null || !me.canSelfApprove) return;
+    await _putDevice(me.id, {...me.doc, 'status': 'approved', 'approvedBy': 'waited 24 hours'});
+    await checkApproval();
+  }
+
+  /// Runs at the start of every sync. False when this device may not sync.
+  Future<bool> _checkThisDevice() async {
+    final id = _deviceId();
+    final d = await api.getDoc('$_devicesPath/$id');
+    if (d == null) {
+      // Synced before device approvals existed: add it as approved.
+      if (!await _registerDevice(firstSetup: false) && _m('sync_state') == null) {
+        _waitForApproval();
+        return false;
+      }
+      if (!(thisDevice?.approved ?? false)) {
+        await _putDevice(id, {...thisDevice!.doc, 'status': 'approved', 'approvedBy': 'already syncing'});
+      }
+      return true;
+    }
+    thisDevice = DeviceEntry(id, d);
+    switch (thisDevice!.status) {
+      case 'approved':
+        final seen = thisDevice!.lastSeen;
+        if (seen == null || DateTime.now().difference(seen) > const Duration(hours: 1)) {
+          await _putDevice(id, {...d, 'lastSeen': DateTime.now().millisecondsSinceEpoch});
+        }
+        return true;
+      case 'pending':
+        _waitForApproval();
+        return false;
+      case 'erase':
+        await api.deleteDoc('$_devicesPath/$id');
+        await _reset();
+        await Settings.instance.eraseEverything();
+        _set(CloudStatus.signedOut, 'This device was signed out and erased from another device.');
+        return false;
+      default: // revoked, denied
+        await api.deleteDoc('$_devicesPath/$id');
+        await _reset();
+        _set(CloudStatus.signedOut, 'This device was signed out from another device.');
+        return false;
+    }
+  }
+
+  /// Alerts about devices that signed in since we last looked.
+  Future<void> _checkOtherDevices() async {
+    final list = [for (final (k, d) in await api.listDocs(_devicesPath)) DeviceEntry(k, d)];
+    devices = list;
+    final seenRaw = _m('devices_seen');
+    final seen = ((jsonDecode(seenRaw ?? '[]') as List)).cast<String>().toSet();
+    final me = _deviceId();
+    final fresh = list.where((d) => d.id != me && !seen.contains('${d.id}:${d.status}') && (d.pending || d.approved)).toList();
+    if (seenRaw != null) {
+      for (final d in fresh) {
+        await NotificationService.instance.showNow(
+          d.id.hashCode,
+          d.pending ? 'New sign-in waiting for approval' : 'New sign-in to RecKip',
+          d.pending
+              ? '${d.name} wants to open your RecKip. Approve it only if it was you.'
+              : '${d.name} signed in to your account. If this wasn\'t you, sign it out in Settings.',
+          route: '/settings/account',
+        );
+      }
+    }
+    await LocalDb.meta.put('devices_seen', jsonEncode([for (final d in list) '${d.id}:${d.status}']));
+  }
+
+  Future<void> _deviceAction(DeviceEntry d, String status) async {
+    await _queue(() async {
+      final cur = await api.getDoc('$_devicesPath/${d.id}');
+      if (cur == null) return;
+      await _putDevice(d.id, {...cur, 'status': status, if (status == 'approved') 'approvedBy': thisDevice?.name ?? 'another device'});
+      devices = [for (final (k, x) in await api.listDocs(_devicesPath)) DeviceEntry(k, x)];
+    });
+    notifyListeners();
+  }
+
+  Future<void> approveDevice(DeviceEntry d) => _deviceAction(d, 'approved');
+  Future<void> declineDevice(DeviceEntry d) => _deviceAction(d, 'denied');
+
+  /// Signs another device out on its next sync; with [erase] it also erases
+  /// everything stored on it (for a lost or stolen phone).
+  Future<void> signOutDevice(DeviceEntry d, {bool erase = false}) => _deviceAction(d, erase ? 'erase' : 'revoked');
+
+  Future<void> refreshDevices() async {
+    if (!connected) return;
+    await _queue(() async => devices = [for (final (k, x) in await api.listDocs(_devicesPath)) DeviceEntry(k, x)]);
+    notifyListeners();
   }
 
   // ------------------------------------------------------------ sharing

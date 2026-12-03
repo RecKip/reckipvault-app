@@ -3,6 +3,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 
 import '../../cloud/cloud_sync.dart';
+import '../../cloud/devices.dart';
 import '../../cloud/drive_backups.dart';
 import '../../cloud/firebase_rest.dart';
 import '../../cloud/google_auth.dart';
@@ -13,6 +14,7 @@ import '../../data/providers.dart';
 import '../../widgets/common.dart';
 import '../../widgets/ui.dart';
 import '../lock/pin_pad.dart';
+import 'approval_view.dart';
 
 String _ago(DateTime? t) {
   if (t == null) return 'Not yet';
@@ -59,6 +61,7 @@ class AccountScreen extends ConsumerWidget {
           CloudStatus.notConfigured => const _NotConfigured(),
           CloudStatus.signedOut => const _SignIn(),
           CloudStatus.needsPin => const _PinStep(),
+          CloudStatus.needsApproval => const PageBody(children: [ApprovalView()]),
           CloudStatus.needsDrive => const _DriveStep(),
           _ => const _Connected(),
         },
@@ -415,6 +418,12 @@ class _ConnectedState extends ConsumerState<_Connected> {
   bool _driveBusy = false;
   String? _driveError;
 
+  @override
+  void initState() {
+    super.initState();
+    CloudSync.instance.refreshDevices();
+  }
+
   Future<void> _drive(Future<void> Function() job) async {
     setState(() {
       _driveBusy = true;
@@ -498,6 +507,43 @@ class _ConnectedState extends ConsumerState<_Connected> {
       }
       error = "That isn't the new PIN.";
     }
+  }
+
+  Future<void> _decide(DeviceEntry d) async {
+    final choice = await showDialog<String>(
+      context: context,
+      builder: (c) => AlertDialog(
+        title: Text('Approve ${d.name}?'),
+        content: const Text('It will be able to open your RecKip records. If you didn\'t just sign in on it, decline, '
+            'then change your password.'),
+        actions: [
+          TextButton(onPressed: () => Navigator.pop(c), child: const Text('Later')),
+          TextButton(onPressed: () => Navigator.pop(c, 'decline'), child: const Text("This wasn't me")),
+          FilledButton(onPressed: () => Navigator.pop(c, 'approve'), child: const Text('Approve')),
+        ],
+      ),
+    );
+    final cloud = CloudSync.instance;
+    if (choice == 'approve') await cloud.approveDevice(d);
+    if (choice == 'decline') {
+      await cloud.declineDevice(d);
+      if (mounted) {
+        ScaffoldMessenger.of(context).showSnackBar(const SnackBar(
+            content: Text('Declined. Change your password (Account → Change password) to keep your account safe.')));
+      }
+    }
+  }
+
+  Future<void> _signOutDevice(DeviceEntry d, {required bool erase}) async {
+    final ok = await confirm(
+      context,
+      title: erase ? 'Sign out and erase ${d.name}?' : 'Sign out ${d.name}?',
+      message: erase
+          ? 'Next time it connects, it signs out and erases everything stored on it. Use this for a lost or stolen device.'
+          : 'Next time it connects, it signs out of your account. Its own copy stays on it.',
+      action: erase ? 'Sign out and erase' : 'Sign out',
+    );
+    if (ok) await CloudSync.instance.signOutDevice(d, erase: erase);
   }
 
   Future<void> _chooseUsername() async {
@@ -636,6 +682,16 @@ class _ConnectedState extends ConsumerState<_Connected> {
           ),
         ),
       ]),
+      for (final d in cloud.waitingDevices) ...[
+        const SizedBox(height: 12),
+        NoticeBanner(
+          icon: Icons.phonelink_lock_rounded,
+          title: '${d.name} wants to sign in',
+          subtitle: 'Approve it only if it was you. Tap to approve or decline.',
+          tone: Tone.warn,
+          onTap: () => _decide(d),
+        ),
+      ],
       if (cloud.pinTooShort) ...[
         const SizedBox(height: 12),
         NoticeBanner(
@@ -667,6 +723,50 @@ class _ConnectedState extends ConsumerState<_Connected> {
       Padding(
         padding: const EdgeInsets.fromLTRB(4, 10, 4, 0),
         child: Text('Changes sync automatically through your Google Drive. Everything is encrypted with your PIN before upload.',
+            style: TextStyle(color: c.muted, fontSize: 13)),
+      ),
+      SectionLabel('Your devices  ·  ${cloud.devices.length}'),
+      Group(children: [
+        for (final d in cloud.devices)
+          AppRow(
+            leading: IconTile(
+              icon: switch (d.platform) {
+                'android' || 'ios' => Icons.smartphone_rounded,
+                'web' => Icons.language_rounded,
+                _ => Icons.devices_rounded,
+              },
+              size: 34,
+              color: d.pending ? c.warn : null,
+            ),
+            title: d.id == cloud.thisDevice?.id ? '${d.name}  (this device)' : d.name,
+            subtitle: d.pending
+                ? 'Waiting for approval'
+                : d.status == 'approved'
+                    ? 'Last active ${_ago(d.lastSeen).toLowerCase()}'
+                    : d.status == 'erase'
+                        ? 'Will be signed out and erased'
+                        : 'Will be signed out',
+            trailing: d.id == cloud.thisDevice?.id || !(d.pending || d.approved)
+                ? null
+                : PopupMenuButton<String>(
+                    onSelected: (v) => switch (v) {
+                      'approve' => cloud.approveDevice(d),
+                      'decline' => cloud.declineDevice(d),
+                      'signout' => _signOutDevice(d, erase: false),
+                      _ => _signOutDevice(d, erase: true),
+                    },
+                    itemBuilder: (_) => [
+                      if (d.pending) const PopupMenuItem(value: 'approve', child: Text('Approve')),
+                      if (d.pending) const PopupMenuItem(value: 'decline', child: Text('Decline')),
+                      if (d.approved) const PopupMenuItem(value: 'signout', child: Text('Sign out')),
+                      if (d.approved) const PopupMenuItem(value: 'erase', child: Text('Sign out and erase its data')),
+                    ],
+                  ),
+          ),
+      ]),
+      Padding(
+        padding: const EdgeInsets.fromLTRB(4, 8, 4, 0),
+        child: Text('A new device needs approval from one of these. You get an alert when one signs in.',
             style: TextStyle(color: c.muted, fontSize: 13)),
       ),
       const SectionLabel('Google Drive backups'),

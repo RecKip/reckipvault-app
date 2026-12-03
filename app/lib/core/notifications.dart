@@ -81,6 +81,30 @@ class NotificationService {
     return null;
   }
 
+  /// Shows a notification now (e.g. "New sign-in on Pixel 8").
+  Future<void> showNow(int id, String title, String body, {String? route}) async {
+    if (!supported) return;
+    try {
+      await init();
+      await _plugin.show(
+        1000 + id % 100000,
+        title,
+        body,
+        const NotificationDetails(
+          android: AndroidNotificationDetails(
+            'reckip_security',
+            'Sign-in alerts',
+            channelDescription: 'New sign-ins to your RecKip account',
+            importance: Importance.high,
+            priority: Priority.high,
+          ),
+          iOS: DarwinNotificationDetails(),
+        ),
+        payload: route,
+      );
+    } catch (_) {}
+  }
+
   Future<void> sync({required List<VaultRecord> records, required List<Note> notes}) async {
     if (!supported) return;
     try {
@@ -93,7 +117,10 @@ class NotificationService {
     final alerts = upcomingAlerts(records: records, notes: notes, now: DateTime.now(), hour: Settings.instance.reminderHour)
         .take(maxScheduled)
         .toList();
-    await _plugin.cancelAll();
+    // Only the scheduled reminders (ids below maxScheduled), not security alerts.
+    for (var i = 0; i < maxScheduled; i++) {
+      await _plugin.cancel(i);
+    }
     const details = NotificationDetails(
       android: AndroidNotificationDetails(
         'reckip_reminders',

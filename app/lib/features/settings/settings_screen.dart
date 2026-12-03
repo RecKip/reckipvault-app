@@ -158,7 +158,11 @@ class _SettingsScreenState extends ConsumerState<SettingsScreen> {
             builder: (context, _) {
               final cloud = CloudSync.instance;
               final signedIn = cloud.user != null;
-              final problem = cloud.status == CloudStatus.error || cloud.status == CloudStatus.needsDrive || cloud.status == CloudStatus.needsPin;
+              final problem = cloud.status == CloudStatus.error ||
+                  cloud.status == CloudStatus.needsDrive ||
+                  cloud.status == CloudStatus.needsPin ||
+                  cloud.status == CloudStatus.needsApproval ||
+                  cloud.waitingDevices.isNotEmpty;
               return Group(children: [
                 AppRow(
                   leading: IconTile(icon: signedIn ? Icons.account_circle_rounded : Icons.login_rounded, size: 34),
@@ -187,6 +191,8 @@ class _SettingsScreenState extends ConsumerState<SettingsScreen> {
                     ),
                     title: 'Sync',
                     subtitle: switch (cloud.status) {
+                      _ when cloud.waitingDevices.isNotEmpty => '${cloud.waitingDevices.first.name} is waiting for your approval',
+                      CloudStatus.needsApproval => 'Waiting for approval from your other device',
                       CloudStatus.needsPin => 'Enter your PIN to finish turning on sync',
                       CloudStatus.needsDrive => 'Connect Google Drive to keep syncing',
                       CloudStatus.error => cloud.error ?? 'Sync problem',

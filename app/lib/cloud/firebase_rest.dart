@@ -44,6 +44,9 @@ abstract class CloudApi {
   /// Creates `collection/id` only if it doesn't exist yet. False if taken.
   Future<bool> createDoc(String collection, String id, Map<String, dynamic> fields);
 
+  /// All documents directly in [collection] (e.g. users/{uid}/devices): (id, fields).
+  Future<List<(String, Map<String, dynamic>)>> listDocs(String collection);
+
   /// Documents in [collection] whose array [field] contains [value]: (id, fields).
   Future<List<(String, Map<String, dynamic>)>> whereArrayContains(String collection, String field, String value);
 }
@@ -245,6 +248,20 @@ class FirebaseRest implements CloudApi {
     if (r.statusCode == 409) return false;
     if (r.statusCode >= 400) throw _dbError(r);
     return true;
+  }
+
+  @override
+  Future<List<(String, Map<String, dynamic>)>> listDocs(String collection) async {
+    final r = await _send('GET', '$collection?pageSize=300');
+    if (r.statusCode >= 400) throw _dbError(r);
+    final docs = ((jsonDecode(r.body) as Map)['documents'] as List?) ?? const [];
+    return [
+      for (final d in docs.cast<Map>())
+        (
+          '${d['name']}'.split('/').last,
+          {for (final f in Map<String, dynamic>.from((d['fields'] as Map?) ?? const {}).entries) f.key: _decode(f.value as Map)},
+        ),
+    ];
   }
 
   @override

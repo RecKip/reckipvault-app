@@ -48,6 +48,13 @@ class FakeCloud implements CloudApi {
   }
 
   @override
+  Future<List<(String, Map<String, dynamic>)>> listDocs(String collection) async => [
+        for (final e in docs.entries)
+          if (e.key.startsWith('$collection/') && e.key.split('/').length == collection.split('/').length + 1)
+            (e.key.split('/').last, Map.of(e.value)),
+      ];
+
+  @override
   Future<List<(String, Map<String, dynamic>)>> whereArrayContains(String collection, String field, String value) async => [
         for (final e in docs.entries)
           if (e.key.startsWith('$collection/') && e.key.split('/').length == 2 && ((e.value[field] as List?) ?? const []).contains(value))

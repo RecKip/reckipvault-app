@@ -12,10 +12,11 @@ import '../../core/theme.dart';
 import '../../data/backup.dart';
 import '../../data/repositories.dart';
 import '../../widgets/ui.dart';
+import '../cloud/approval_view.dart';
 import 'lock_gate.dart' show biometricAvailable, biometricName, biometricUnlock;
 import 'pin_pad.dart';
 
-enum _Step { intro, account, accountPin, backupPassword, name, pin, confirm, drive, bio }
+enum _Step { intro, account, accountPin, backupPassword, name, pin, confirm, approval, drive, bio }
 
 /// First run, the same way as Ledgerly and PassKey Vault:
 ///   Get started → create account (or skip) → your name → create PIN → Google Drive → fingerprint
@@ -50,10 +51,25 @@ class _WelcomeState extends State<Welcome> {
   void initState() {
     super.initState();
     Settings.instance.onboarding = true;
+    cloud.addListener(_onCloud);
+  }
+
+  /// Moves on when another device approves (or declines) this one.
+  void _onCloud() {
+    if (!mounted || _step != _Step.approval) return;
+    if (cloud.status == CloudStatus.needsApproval) return setState(() {});
+    if (cloud.status == CloudStatus.signedOut) {
+      _create = false;
+      _go(_Step.account);
+      setState(() => _error = cloud.error ?? 'This sign-in was cancelled.');
+      return;
+    }
+    _afterSync();
   }
 
   @override
   void dispose() {
+    cloud.removeListener(_onCloud);
     _name.dispose();
     _email.dispose();
     _password.dispose();
@@ -191,6 +207,7 @@ class _WelcomeState extends State<Welcome> {
   }
 
   Future<void> _afterSync() async {
+    if (cloud.status == CloudStatus.needsApproval) return _go(_Step.approval);
     if (cloud.status == CloudStatus.needsDrive) return _go(_Step.drive);
     await _bioOrFinish();
   }
@@ -492,6 +509,9 @@ class _WelcomeState extends State<Welcome> {
               ),
           ],
         );
+
+      case _Step.approval:
+        return page(top: const ApprovalView());
 
       case _Step.drive:
         final hint = cloud.driveAccountHint;
