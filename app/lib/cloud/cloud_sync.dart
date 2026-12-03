@@ -407,6 +407,11 @@ class CloudSync extends ChangeNotifier with WidgetsBindingObserver {
         await _deleteLegacyChunks(head);
         await api.deleteDoc(_root);
       }
+      try {
+        for (final (id, _) in await api.listDocs(_devicesPath)) {
+          await api.deleteDoc('$_devicesPath/$id');
+        }
+      } catch (_) {}
     }
   }
 
