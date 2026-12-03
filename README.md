@@ -50,14 +50,14 @@ RecKip has its **own Firebase project, `reckip-22a1f`** ([console](https://conso
 
 Config: `app/lib/cloud/cloud_config.dart` (public identifiers only; access is controlled by the rules, and everything is encrypted first).
 
-**Encryption.** A random 256-bit data key encrypts everything with AES-256-GCM on the device. The cloud only stores that key wrapped with your PIN (PBKDF2-HMAC-SHA256, 210,000 rounds). Changing the PIN re-wraps the key; other devices keep syncing and ask for the new PIN once. A new device signs in, enters the account's PIN, and that PIN becomes its PIN too.
+**Encryption.** A random 256-bit data key encrypts everything with AES-256-GCM on the device. The cloud only stores that key wrapped with your 6-digit PIN (Argon2id). Changing the PIN re-wraps the key; other devices keep syncing and ask for the new PIN once. A new device signs in, enters the account's PIN, and that PIN becomes its PIN too.
 
 **Sync.** Three-way merge by row (`app/lib/cloud/merge.dart`): a change on one side wins; if both sides changed a row the newer `updated_at` wins; an edit beats a delete. Changes upload 4 s after you stop editing; other devices check every 2 minutes and when the app comes back to the foreground. Every device must connect the same Google account's Drive (the app checks). Email users sign in with email and connect Google Drive once; Google users grant Drive at sign-in. On the web, Google gives the app a 1-hour Drive permission, so after reloading the page the web app may ask you to tap **Reconnect Google Drive**.
 
 ### Setup (done)
 1. **Firestore rules** (`firestore.rules`): each user reads and writes only `users/{uid}` and below; `usernames` can be looked up by signed-in users and claimed once; a `shares` document is visible only to its two people, managed by the owner, and an editor may only update its content; `feedback` is create-only with field checks; everything else is denied.
 2. **Authentication**: Email/Password and Google providers enabled; `fahadrazacc.github.io` added to authorized domains. Google Drive API enabled (sync storage and backups). The web OAuth client allows `https://fahadrazacc.github.io`, `https://reckip-22a1f.firebaseapp.com` and `http://localhost`.
-3. **Android app** `app.reckip` registered with SHA-1 `7A:46:72:BA:34:D6:FF:66:A8:66:47:23:CC:D6:7D:A9:06:41:9A:10` (the committed test key). Add the Play Store key's SHA-1 there too when you publish.
+3. **Android app** `app.reckip` registered with the SHA-1 of the private signing key (`32:DD:F3:86:54:8E:9E:01:9C:3E:02:F6:96:FE:CD:FB:C7:13:87:32`) and of the old test key (`7A:46:72:BA:…:9A:10`). If you later use Google Play App Signing, add Google's app-signing SHA-1 too.
 4. **iPhone app** `app.reckip` registered; its client ID is in the config, and the build adds the Google sign-in URL scheme.
 5. **Check**: `.github/workflows/cloud-check.yml` runs `app/tool/cloud_check.sh` whenever the config or rules change. It signs up throwaway accounts and checks sign-in, Firestore and the rules (own copy, usernames, live shares: owner, recipient, view-only, outsider), the contact form and the Drive API, then deletes the accounts.
 
@@ -67,7 +67,7 @@ Read contact form messages in Firestore Database → `feedback`.
 - **Apple Wallet / Google Wallet passes**: need a server to sign the pass. The pass builder in `supabase/functions/` is ready and tested for when the server comes back.
 
 ## Builds (GitHub Actions, on every push to `main`)
-- **Android**: `.github/workflows/android-apk.yml` runs analysis and tests, builds a release APK signed with the committed test key (so each build installs over the last and keeps your data), and publishes it as a GitHub Release. Use your own private key for the Play Store.
+- **Android**: `.github/workflows/android-apk.yml` runs analysis and tests, builds a release APK signed with the private key from the GitHub secrets (falls back to the public test key without them), and publishes it as a GitHub Release.
 - **iPhone**: `.github/workflows/ios.yml` builds an unsigned `.ipa` (install with Sideloadly / AltStore, or set up signing for TestFlight).
 - **Website**: `.github/workflows/pages.yml` deploys `site/` at the root and the Flutter web app at `/app/`:
   - Website: https://fahadrazacc.github.io/reckip-app/
@@ -90,7 +90,7 @@ flutter test --exclude-tags screenshots   # models, reminders, vCard, storage, b
 ```
 
 ## Code map
-- `app/lib/data/local_db.dart` – Hive boxes (rows as JSON, file bytes in a lazy box)
+- `app/lib/data/local_db.dart` – encrypted Hive boxes (rows as JSON, file bytes in a lazy box), device key
 - `app/lib/data/repositories.dart` – people, records, attachments, notes, cards
 - `app/lib/data/backup.dart` – backup file export / restore
 - `app/lib/data/seed_categories.dart` – built-in record types, copied to the device on first run
