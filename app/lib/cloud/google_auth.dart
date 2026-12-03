@@ -1,6 +1,8 @@
 import 'package:flutter/foundation.dart';
 import 'package:google_sign_in/google_sign_in.dart';
 
+import '../data/local_db.dart';
+
 import 'cloud_config.dart';
 import 'firebase_rest.dart';
 
@@ -35,6 +37,10 @@ class GoogleAuth {
   /// background sync never pops up a window.
   static Future<String> accessToken({List<String> scopes = const [], bool interactive = true}) async {
     if (!available) throw CloudError('Google sign-in is not set up for this version of the app yet.');
+    // On the web Google can't hand out a new token silently, so the last one is
+    // kept (encrypted with your data) for the hour it's valid, across reloads.
+    final cached = _webCached();
+    if (cached != null) return cached;
     GoogleSignInAccount? account;
     try {
       account = _client.currentUser ?? await _client.signInSilently(suppressErrors: true);
@@ -68,17 +74,37 @@ class GoogleAuth {
       if (!interactive) throw CloudError('Reconnect Google Drive to keep syncing.', code: 'drive-reconnect');
       throw CloudError('Google did not return a sign-in token.');
     }
+    if (kIsWeb) await _webSave(token);
     return token;
+  }
+
+  static const _webKey = 'web_google_token';
+
+  static String? _webCached() {
+    if (!kIsWeb || !LocalDb.isOpen) return null;
+    final raw = LocalDb.meta.get(_webKey);
+    if (raw == null) return null;
+    final i = raw.indexOf('|');
+    final until = DateTime.fromMillisecondsSinceEpoch(int.tryParse(raw.substring(0, i < 0 ? 0 : i)) ?? 0);
+    return i > 0 && DateTime.now().isBefore(until) ? raw.substring(i + 1) : null;
+  }
+
+  static Future<void> _webSave(String token) async {
+    if (!LocalDb.isOpen) return;
+    final until = DateTime.now().add(const Duration(minutes: 55)).millisecondsSinceEpoch;
+    await LocalDb.meta.put(_webKey, '$until|$token');
   }
 
   /// Forgets cached tokens (e.g. one issued before Drive was allowed).
   static Future<void> clearCache() async {
+    if (LocalDb.isOpen) await LocalDb.meta.delete(_webKey);
     try {
       await _g?.currentUser?.clearAuthCache();
     } catch (_) {}
   }
 
   static Future<void> signOut() async {
+    if (LocalDb.isOpen) await LocalDb.meta.delete(_webKey);
     try {
       await _g?.signOut();
     } catch (_) {}

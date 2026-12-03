@@ -53,6 +53,7 @@ class DriveApi {
     }
     if (r.statusCode == 401) {
       _token = null;
+      await GoogleAuth.clearCache();
       if (!retried) return call(method, url, headers: headers, body: body, interactive: interactive, retried: true);
       throw CloudError('Reconnect Google Drive to keep syncing.', code: 'drive-reconnect');
     }

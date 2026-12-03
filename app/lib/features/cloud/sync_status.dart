@@ -41,8 +41,15 @@ class SyncStatusLine extends StatelessWidget {
           borderRadius: BorderRadius.circular(10),
           child: InkWell(
             borderRadius: BorderRadius.circular(10),
-            onTap: () {
+            onTap: () async {
               final s = CloudSync.instance;
+              if (s.status == CloudStatus.needsDrive) {
+                try {
+                  await s.connectDrive();
+                  return;
+                } catch (_) {}
+              }
+              if (!context.mounted) return;
               if (s.status == CloudStatus.synced || s.status == CloudStatus.error) s.syncNow();
               context.push('/settings/account');
             },
