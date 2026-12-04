@@ -18,7 +18,7 @@ import '../../core/theme.dart';
     CloudStatus.needsPin => ('Enter your sync PIN to sync', Icons.pin_rounded, c.warn, true),
     CloudStatus.needsApproval => ('Waiting for approval on your other device', Icons.devices_rounded, c.warn, true),
     CloudStatus.needsDrive => ('Reconnect Google Drive to sync', Icons.add_to_drive_rounded, c.warn, true),
-    CloudStatus.syncing => ('Syncing…', Icons.sync_rounded, c.accent, false),
+    CloudStatus.syncing => (s.step == null ? 'Syncing…' : 'Syncing: ${s.step}', Icons.sync_rounded, c.accent, false),
     CloudStatus.synced => ('Synced ${s.lastSync == null ? '' : ago(s.lastSync!)}', Icons.cloud_done_rounded, c.good, false),
     CloudStatus.error => ('Sync problem: tap for details', Icons.sync_problem_rounded, c.bad, true),
   };

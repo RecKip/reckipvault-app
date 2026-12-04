@@ -54,7 +54,7 @@ abstract class CloudApi {
 /// Firebase Authentication and Firestore over their REST APIs, so the same
 /// code runs on Android, iPhone and the web with no native setup files.
 class FirebaseRest implements CloudApi {
-  FirebaseRest({http.Client? client}) : _http = client ?? http.Client();
+  FirebaseRest({http.Client? client}) : _http = client ?? TimeoutClient(http.Client());
   final http.Client _http;
 
   String? _idToken;
@@ -330,4 +330,17 @@ class FirebaseRest implements CloudApi {
     }
     return null;
   }
+}
+
+/// Never wait forever on the network: a request with no answer fails after [limit].
+class TimeoutClient extends http.BaseClient {
+  TimeoutClient(this._inner, {this.limit = const Duration(seconds: 45)});
+  final http.Client _inner;
+  final Duration limit;
+
+  @override
+  Future<http.StreamedResponse> send(http.BaseRequest request) => _inner.send(request).timeout(limit);
+
+  @override
+  void close() => _inner.close();
 }

@@ -171,5 +171,30 @@ void main() {
       expect(drive.files, isEmpty);
       expect((await RecordsRepository().all()).length, 1);
     });
+
+    test('a file that fails to upload does not hold back the records', () async {
+      await cloud.signInWithEmail('alex@example.com', 'secret1');
+      expect(await cloud.connect('246800'), isTrue);
+      if (cloud.status == CloudStatus.needsDrive) await cloud.connectDrive();
+      expect(cloud.status, CloudStatus.synced, reason: cloud.error);
+
+      final rec = (await RecordsRepository().all()).single;
+      await AttachmentsRepository().upload(record: rec, fileName: 'big.pdf', bytes: Uint8List.fromList([1, 2, 3]));
+      await RecordsRepository().create(VaultRecord.editable(profileId: rec.profileId, categoryId: 'medical', title: 'Blood test', fields: const {}));
+      drive.failFilePuts = true;
+      await cloud.syncNow();
+      expect(cloud.status, CloudStatus.synced, reason: cloud.error);
+      expect(cloud.failedUploads, 1);
+      expect(drive.named('reckip-file-'), isEmpty);
+      expect(drive.named('reckip-sync-').length, 1, reason: 'the records still went up');
+      expect(cloud.syncLog.any((l) => l.contains('Uploading files')), isTrue);
+
+      drive.failFilePuts = false;
+      await cloud.syncNow();
+      expect(cloud.status, CloudStatus.synced, reason: cloud.error);
+      expect(cloud.failedUploads, 0);
+      expect(drive.named('reckip-file-').length, 1, reason: 'the file goes on the next sync');
+      expect(LocalDb.files.length, 1, reason: 'and is never treated as deleted');
+    });
   });
 }

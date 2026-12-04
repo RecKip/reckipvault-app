@@ -43,7 +43,9 @@ class GoogleAuth {
     if (cached != null) return cached;
     GoogleSignInAccount? account;
     try {
-      account = _client.currentUser ?? await _client.signInSilently(suppressErrors: true);
+      // On the web this can hang (e.g. third-party sign-in blocked), so don't wait long.
+      account = _client.currentUser ??
+          await _client.signInSilently(suppressErrors: true).timeout(const Duration(seconds: 10), onTimeout: () => null);
     } catch (_) {}
     if (account == null) {
       if (!interactive) throw CloudError('Reconnect Google Drive to keep syncing.', code: 'drive-reconnect');
@@ -65,11 +67,11 @@ class GoogleAuth {
       if (interactive) {
         final ok = await _client.requestScopes(scopes);
         if (!ok) throw CloudError('Google Drive access was not allowed.', code: 'cancelled');
-      } else if (kIsWeb && !await _client.canAccessScopes(scopes)) {
+      } else if (kIsWeb && !await _client.canAccessScopes(scopes).timeout(const Duration(seconds: 10), onTimeout: () => false)) {
         throw CloudError('Reconnect Google Drive to keep syncing.', code: 'drive-reconnect');
       }
     }
-    final token = (await account.authentication).accessToken;
+    final token = (await account.authentication.timeout(const Duration(seconds: 20), onTimeout: () => throw CloudError('Google did not answer. Try again.', code: interactive ? 'offline' : 'drive-reconnect'))).accessToken;
     if (token == null) {
       if (!interactive) throw CloudError('Reconnect Google Drive to keep syncing.', code: 'drive-reconnect');
       throw CloudError('Google did not return a sign-in token.');

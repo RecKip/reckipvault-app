@@ -81,8 +81,12 @@ class FakeDrive implements BlobStore {
     return email;
   }
 
+  /// Simulates attachment uploads failing (e.g. a flaky connection).
+  bool failFilePuts = false;
+
   @override
   Future<String> put(String name, Uint8List bytes) async {
+    if (failFilePuts && name.startsWith('reckip-file-')) throw CloudError("Can't reach Google Drive.", code: 'offline');
     final id = 'd${++_n}';
     files[id] = (name, Uint8List.fromList(bytes));
     return id;

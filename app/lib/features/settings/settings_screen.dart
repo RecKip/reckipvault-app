@@ -196,7 +196,7 @@ class _SettingsScreenState extends ConsumerState<SettingsScreen> {
                       CloudStatus.needsPin => 'Enter your PIN to finish turning on sync',
                       CloudStatus.needsDrive => 'Connect Google Drive to keep syncing',
                       CloudStatus.error => cloud.error ?? 'Sync problem',
-                      CloudStatus.syncing => 'Syncing…',
+                      CloudStatus.syncing => CloudSync.instance.step == null ? 'Syncing…' : 'Syncing: ${CloudSync.instance.step}',
                       _ => cloud.driveAccount == null ? 'On' : 'On  ·  stored in ${cloud.driveAccount}',
                     },
                     chevron: true,

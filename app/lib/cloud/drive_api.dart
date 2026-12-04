@@ -1,3 +1,4 @@
+import 'dart:async';
 import 'dart:convert';
 import 'dart:typed_data';
 
@@ -46,8 +47,12 @@ class DriveApi {
       ..headers.addAll({'Authorization': 'Bearer $t', ...?headers});
     if (body != null) req.bodyBytes = body;
     final http.Response r;
+    // Big uploads get longer; nothing waits forever.
+    final limit = Duration(seconds: 60 + (body?.length ?? 0) ~/ (50 * 1024));
     try {
-      r = await http.Response.fromStream(await req.send());
+      r = await http.Response.fromStream(await req.send().timeout(limit)).timeout(limit);
+    } on TimeoutException {
+      throw CloudError('Google Drive is not responding. RecKip will try again shortly.', code: 'offline');
     } catch (_) {
       throw CloudError("Can't reach Google Drive. Check your internet connection.", code: 'offline');
     }

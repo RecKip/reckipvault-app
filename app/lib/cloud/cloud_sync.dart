@@ -174,8 +174,32 @@ class CloudSync extends ChangeNotifier with WidgetsBindingObserver {
   void _set(CloudStatus s, [String? err]) {
     status = s;
     error = err;
+    if (s != CloudStatus.syncing) step = null;
+    _log(err == null ? s.name : '${s.name}: $err');
     notifyListeners();
   }
+
+  /// What sync is doing right now (shown while syncing), and a short history
+  /// of recent steps for "Sync details".
+  String? step;
+  final List<String> syncLog = [];
+
+  void _log(String text) {
+    final t = DateTime.now();
+    String two(int n) => n.toString().padLeft(2, '0');
+    syncLog.add('${two(t.hour)}:${two(t.minute)}:${two(t.second)}  $text');
+    if (syncLog.length > 80) syncLog.removeAt(0);
+  }
+
+  void _step(String text) {
+    step = text;
+    _log(text);
+    notifyListeners();
+  }
+
+  /// Files that couldn't be fetched this time (tried again on the next sync).
+  final Set<String> _failedDownloads = {};
+  int failedUploads = 0;
 
   // ------------------------------------------------------------ account
   CloudUser? _savedUser() {
@@ -419,7 +443,10 @@ class CloudSync extends ChangeNotifier with WidgetsBindingObserver {
   Future<void> syncNow() => _queue(_sync);
 
   Future<void> _queue(Future<void> Function() job) {
-    final f = _chain.then((_) => job());
+    // A job that never finishes must not block every later sync.
+    final f = _chain.then((_) => job().timeout(const Duration(minutes: 10), onTimeout: () {
+          _set(CloudStatus.error, 'Sync took too long${step == null ? '' : ' ($step)'}. It will try again.');
+        }));
     _chain = f.catchError((_) {});
     return f;
   }
@@ -428,14 +455,19 @@ class CloudSync extends ChangeNotifier with WidgetsBindingObserver {
     if (!connected) return;
     _set(CloudStatus.syncing);
     try {
+      _failedDownloads.clear();
       if (!_resumed) {
+        _step('Signing in');
         user = await api.resume(user!);
         _resumed = true;
       }
+      _step('Checking this device');
       if (!await _checkThisDevice()) return;
       final st = _state();
       final base = st.$1 == user!.uid ? st.$2 : SyncBase.empty();
+      _step('Reading this device');
       final local = await _readLocal();
+      _step('Checking the cloud');
       final head = await api.getDoc(_root);
       if (head != null && '${head['salt']}' != _m('cloud_salt')) {
         pinChangedElsewhere = true;
@@ -457,6 +489,7 @@ class CloudSync extends ChangeNotifier with WidgetsBindingObserver {
         remoteFiles = {for (final k in base.files) k: _sizes[k] ?? 0};
       } else {
         try {
+          _step('Downloading the latest copy');
           remote = await _download(head);
         } on SecretBoxAuthenticationError {
           // The cloud copy was deleted and started again elsewhere with another key.
@@ -471,20 +504,32 @@ class CloudSync extends ChangeNotifier with WidgetsBindingObserver {
         if (base.isEmpty) _dropSpareMe(local, merged);
       }
 
+      _step('Saving changes on this device');
       final changedHere = await _apply(local, merged, remoteFiles);
       final fp = merged.fingerprint();
       final push = head == null || legacy || keysMissing || (remote != null ? !remote.fingerprint().sameAs(fp) : !base.sameAs(fp));
       var gen = '${head?['gen'] ?? ''}';
-      if (push) gen = await _upload(merged, head, remoteFiles);
+      var saved = merged;
+      if (push) (gen, saved) = await _upload(merged, head, remoteFiles);
+      // Files that didn't download or upload this time stay out of the base,
+      // so the next sync fetches or sends them instead of treating them as deleted.
+      if (_failedDownloads.isNotEmpty) {
+        saved = Snapshot(
+            tables: saved.tables,
+            settings: saved.settings,
+            files: {...saved.files}..removeWhere((k, _) => _failedDownloads.contains(k)));
+      }
 
-      await LocalDb.meta.put('sync_state', jsonEncode({'uid': user!.uid, 'gen': gen, 'base': fp.toJson()}));
+      await LocalDb.meta.put('sync_state', jsonEncode({'uid': user!.uid, 'gen': gen, 'base': saved.fingerprint().toJson()}));
       final refreshed = (api is FirebaseRest) ? (api as FirebaseRest).user : null;
       if (refreshed != null) {
         user = refreshed;
         await _saveUser(refreshed);
       }
       lastSync = DateTime.now();
+      _step('Shared profiles');
       await _syncShares();
+      _step('Your devices');
       await _checkOtherDevices();
       if (changedHere) {
         applied.value++;
@@ -594,11 +639,20 @@ class CloudSync extends ChangeNotifier with WidgetsBindingObserver {
         v == null ? await LocalDb.meta.delete(k) : await LocalDb.meta.put(k, v);
       }
       final sizes = _sizes;
-      for (final f in merged.files.entries) {
-        if (local.files.containsKey(f.key)) continue;
-        final bytes = await _downloadFile(f.key);
-        await LocalDb.files.put(f.key, bytes);
-        sizes[f.key] = bytes.length;
+      final todo = [for (final f in merged.files.keys) if (!local.files.containsKey(f)) f];
+      for (var i = 0; i < todo.length; i++) {
+        _step('Downloading files ${i + 1} of ${todo.length}');
+        final Uint8List bytes;
+        try {
+          bytes = await _downloadFile(todo[i]);
+        } on CloudError catch (e) {
+          if (e.code == 'drive-reconnect' || e.code == 'drive-account') rethrow;
+          _log('File skipped for now: ${e.message}');
+          _failedDownloads.add(todo[i]);
+          continue;
+        }
+        await LocalDb.files.put(todo[i], bytes);
+        sizes[todo[i]] = bytes.length;
         changed = true;
       }
       await LocalDb.meta.put('sync_sizes', jsonEncode(sizes));
@@ -912,22 +966,42 @@ class CloudSync extends ChangeNotifier with WidgetsBindingObserver {
     }
   }
 
-  Future<String> _upload(Snapshot merged, Map<String, dynamic>? head, Map<String, int> remoteFiles) async {
+  /// Sends what's new; returns the new generation and the copy actually saved
+  /// (without files that failed to upload this time; they go next time).
+  Future<(String, Snapshot)> _upload(Snapshot merged, Map<String, dynamic>? head, Map<String, int> remoteFiles) async {
     // 1. files the Drive copy doesn't have yet
     final ids = _driveIds;
-    for (final f in merged.files.keys) {
-      if (remoteFiles.containsKey(f)) continue;
+    final files = {...merged.files};
+    final todo = [for (final f in merged.files.keys) if (!remoteFiles.containsKey(f)) f];
+    failedUploads = 0;
+    for (var i = 0; i < todo.length; i++) {
+      final f = todo[i];
+      _step('Uploading files ${i + 1} of ${todo.length}');
       final bytes = await LocalDb.files.get(f);
-      if (bytes == null) continue;
-      ids[_fileId(f)] = await store.put(_fileName(f), await CloudCrypto.sealBytes(_key!, bytes));
+      if (bytes == null) {
+        files.remove(f);
+        continue;
+      }
+      try {
+        ids[_fileId(f)] = await store.put(_fileName(f), await CloudCrypto.sealBytes(_key!, bytes));
+      } on CloudError catch (e) {
+        if (e.code == 'drive-reconnect' || e.code == 'drive-account' || e.code == 'drive-full' || e.code == 'drive-disabled') rethrow;
+        _log('File not sent yet: ${e.message}');
+        files.remove(f);
+        failedUploads++;
+        continue;
+      }
       await _saveDriveIds(ids);
     }
+    merged = Snapshot(tables: merged.tables, settings: merged.settings, files: files);
     // 2. the snapshot, as a new file so readers never see half of it
+    _step('Uploading your records');
     final gen = base64Url.encode(CloudCrypto.randomBytes(6)).replaceAll('=', '');
     final snapshotId = await store.put(
       'reckip-sync-$gen.bin',
       await CloudCrypto.sealBytes(_key!, utf8.encode(jsonEncode(merged.toJson()))),
     );
+    _step('Updating the account');
     // 3. point the account at it (keeping the account's current PIN wrap)
     final priv = _m('share_priv');
     await api.setDoc(_root, {
@@ -959,7 +1033,7 @@ class CloudSync extends ChangeNotifier with WidgetsBindingObserver {
     for (final f in remoteFiles.keys) {
       if (!merged.files.containsKey(f)) await _deleteFile(f);
     }
-    return gen;
+    return (gen, merged);
   }
 
   String _deviceId() {

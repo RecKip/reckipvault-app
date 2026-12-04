@@ -1,4 +1,5 @@
 import 'package:flutter/material.dart';
+import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 
@@ -634,9 +635,15 @@ class _ConnectedState extends ConsumerState<_Connected> {
     final cloud = CloudSync.instance;
     final u = cloud.user;
     final (IconData icon, Tone tone, String title, String sub) = switch (cloud.status) {
-      CloudStatus.syncing => (Icons.sync_rounded, Tone.accent, 'Syncing…', 'Last synced ${_ago(cloud.lastSync).toLowerCase()}'),
+      CloudStatus.syncing => (Icons.sync_rounded, Tone.accent, 'Syncing…', cloud.step ?? 'Last synced ${_ago(cloud.lastSync).toLowerCase()}'),
       CloudStatus.error => (Icons.sync_problem_rounded, Tone.bad, 'Sync problem', cloud.error ?? 'Will retry automatically.'),
-      _ => (Icons.cloud_done_rounded, Tone.good, 'Up to date', 'Last synced ${_ago(cloud.lastSync).toLowerCase()}'),
+      _ => (
+          Icons.cloud_done_rounded,
+          cloud.failedUploads > 0 ? Tone.warn : Tone.good,
+          'Up to date',
+          'Last synced ${_ago(cloud.lastSync).toLowerCase()}'
+              '${cloud.failedUploads > 0 ? '  ·  ${cloud.failedUploads} file(s) will be sent next time' : ''}'
+        ),
     };
     final (fg, _) = toneColors(context, tone);
 
@@ -679,6 +686,18 @@ class _ConnectedState extends ConsumerState<_Connected> {
           trailing: TextButton(
             onPressed: cloud.status == CloudStatus.syncing ? null : cloud.syncNow,
             child: const Text('Sync now'),
+          ),
+        ),
+        AppRow(
+          leading: const IconTile(icon: Icons.receipt_long_rounded, size: 34),
+          title: 'Sync details',
+          subtitle: 'What sync did recently, step by step',
+          chevron: true,
+          onTap: () => showModalBottomSheet<void>(
+            context: context,
+            isScrollControlled: true,
+            showDragHandle: true,
+            builder: (_) => const _SyncDetails(),
           ),
         ),
       ]),
@@ -835,5 +854,55 @@ class _ConnectedState extends ConsumerState<_Connected> {
         ),
       ]),
     ]);
+  }
+}
+
+class _SyncDetails extends StatelessWidget {
+  const _SyncDetails();
+
+  @override
+  Widget build(BuildContext context) {
+    final c = context.c;
+    return ListenableBuilder(
+      listenable: CloudSync.instance,
+      builder: (context, _) {
+        final lines = CloudSync.instance.syncLog.reversed.toList();
+        return SizedBox(
+          height: MediaQuery.sizeOf(context).height * 0.7,
+          child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
+            Padding(
+              padding: const EdgeInsets.fromLTRB(20, 0, 12, 8),
+              child: Row(children: [
+                Expanded(child: Text('Sync details', style: Theme.of(context).textTheme.titleLarge)),
+                TextButton.icon(
+                  onPressed: () async {
+                    await Clipboard.setData(ClipboardData(text: CloudSync.instance.syncLog.join('\n')));
+                    if (context.mounted) ScaffoldMessenger.of(context).showSnackBar(const SnackBar(content: Text('Copied')));
+                  },
+                  icon: const Icon(Icons.copy_rounded, size: 18),
+                  label: const Text('Copy'),
+                ),
+                TextButton(
+                  onPressed: CloudSync.instance.status == CloudStatus.syncing ? null : CloudSync.instance.syncNow,
+                  child: const Text('Sync now'),
+                ),
+              ]),
+            ),
+            Expanded(
+              child: lines.isEmpty
+                  ? Center(child: Text('Nothing yet. Tap Sync now.', style: TextStyle(color: c.muted)))
+                  : ListView.builder(
+                      padding: const EdgeInsets.fromLTRB(20, 0, 20, 24),
+                      itemCount: lines.length,
+                      itemBuilder: (_, i) => Padding(
+                        padding: const EdgeInsets.symmetric(vertical: 3),
+                        child: Text(lines[i], style: TextStyle(fontSize: 13, color: i == 0 ? c.ink : c.muted)),
+                      ),
+                    ),
+            ),
+          ]),
+        );
+      },
+    );
   }
 }
