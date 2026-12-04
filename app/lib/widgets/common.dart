@@ -168,7 +168,7 @@ class RecordTile extends ConsumerWidget {
       title: record.title,
       subtitle: subtitle,
       trailing: Row(mainAxisSize: MainAxisSize.min, children: [
-        if (record.daysLeft != null && record.daysLeft! <= 90) ExpiryBadge(record: record, dense: true),
+        if (record.remind && record.daysLeft != null && record.daysLeft! <= 90) ExpiryBadge(record: record, dense: true),
         if (pinnable || record.pinned)
           IconButton(
             tooltip: record.pinned ? 'Unpin' : 'Pin to top',

@@ -1,22 +1,19 @@
 import 'dart:typed_data';
 
-import 'package:file_picker/file_picker.dart';
-import 'package:flutter/foundation.dart' show kIsWeb;
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
-import 'package:image_picker/image_picker.dart';
 import 'package:mime/mime.dart';
 
 import '../../cloud/share_sync.dart';
-import '../../core/scan.dart';
 import '../../core/theme.dart';
 import '../../data/providers.dart';
 import '../../data/repositories.dart';
 import '../../models/models.dart';
 import '../../widgets/common.dart';
 import '../../widgets/date_field.dart';
+import '../../widgets/add_files.dart';
 import '../../widgets/ui.dart';
 import '../files/file_viewer.dart';
 
@@ -48,6 +45,7 @@ class _RecordFormScreenState extends ConsumerState<RecordFormScreen> {
   DateTime? _issue;
   DateTime? _expiry;
   Set<int> _remind = {30, 7, 1};
+  bool _remindOn = true;
   bool _sensitive = false;
   bool _loaded = false;
   bool _busy = false;
@@ -94,6 +92,8 @@ class _RecordFormScreenState extends ConsumerState<RecordFormScreen> {
     _issue = r.issueDate;
     _expiry = r.expiryDate;
     _remind = r.remindDays.toSet();
+    _remindOn = r.remind;
+    if (_remind.isEmpty) _remind = {30, 7, 1};
     _sensitive = r.isSensitive;
   }
 
@@ -132,29 +132,6 @@ class _RecordFormScreenState extends ConsumerState<RecordFormScreen> {
     setState(() => _pending.add(_Pending(name, bytes, lookupMimeType(name, headerBytes: header) ?? 'application/octet-stream')));
   }
 
-  Future<void> _pickFiles() async {
-    final res = await FilePicker.platform.pickFiles(allowMultiple: true, withData: true);
-    for (final f in res?.files ?? const <PlatformFile>[]) {
-      if (f.bytes != null) _addPending(f.name, f.bytes!);
-    }
-  }
-
-  Future<void> _pickPhoto(ImageSource source) async {
-    final x = await ImagePicker().pickImage(source: source, imageQuality: 85, maxWidth: 2400);
-    if (x == null) return;
-    final name = x.name.contains('.') ? x.name : '${x.name}.jpg';
-    _addPending(name, await x.readAsBytes());
-  }
-
-  Future<void> _scan() async {
-    try {
-      final doc = await scanDocument();
-      if (doc != null) _addPending(doc.$1, doc.$2);
-    } catch (e) {
-      if (mounted) showError(context, 'Couldn\'t scan: $e');
-    }
-  }
-
   Future<void> _deleteExisting(Attachment a) async {
     if (!await confirm(context, title: 'Delete this file?', message: a.fileName)) return;
     await ref.read(attachmentsRepoProvider).delete(a);
@@ -176,6 +153,7 @@ class _RecordFormScreenState extends ConsumerState<RecordFormScreen> {
       issueDate: _issue,
       expiryDate: _expiry,
       remindDays: _remind.toList()..sort((a, b) => b.compareTo(a)),
+      remind: _remindOn,
       isSensitive: _sensitive || cat.fields.any((f) => f.isSecret && _ctrl(f.key).text.trim().isNotEmpty),
       notes: _notes.text.trim().isEmpty ? null : _notes.text.trim(),
     );
@@ -336,38 +314,48 @@ class _RecordFormScreenState extends ConsumerState<RecordFormScreen> {
                               : () => setState(() => _pending.removeAt(i - existing.length)),
                         ),
                     ]),
-                  Wrap(spacing: 8, runSpacing: 8, children: [
-                    if (canScanDocuments)
-                      FilledButton.tonalIcon(
-                        onPressed: _scan,
-                        icon: const Icon(Icons.document_scanner_rounded),
-                        label: const Text('Scan document'),
-                      ),
-                    OutlinedButton.icon(onPressed: _pickFiles, icon: const Icon(Icons.attach_file_rounded), label: const Text('Add files')),
-                    if (!kIsWeb) ...[
-                      OutlinedButton.icon(
-                        onPressed: () => _pickPhoto(ImageSource.camera),
-                        icon: const Icon(Icons.photo_camera_rounded),
-                        label: const Text('Take photo'),
-                      ),
-                      OutlinedButton.icon(
-                        onPressed: () => _pickPhoto(ImageSource.gallery),
-                        icon: const Icon(Icons.photo_library_rounded),
-                        label: const Text('Gallery'),
-                      ),
-                    ],
-                  ]),
-                  if (viewFiles.isEmpty)
-                    Text('Scan paper documents to PDF, or add photos, PDFs, Word and Excel files.', style: TextStyle(color: c.muted, fontSize: 13)),
+                  AddFilesArea(
+                    compact: viewFiles.isNotEmpty,
+                    onFiles: (files) async {
+                      for (final f in files) {
+                        _addPending(f.$1, f.$2);
+                      }
+                    },
+                  ),
                 ]),
                 const SectionLabel('Dates and reminders'),
                 card([
                   Row(children: [
                     Expanded(child: DateField(label: 'Issue date', value: _issue, onChanged: (d) => setState(() => _issue = d))),
                     const SizedBox(width: 12),
-                    Expanded(child: DateField(label: cat.expiryLabel, value: _expiry, onChanged: (d) => setState(() => _expiry = d))),
+                    Expanded(
+                      child: DateField(
+                        label: cat.expiryLabel,
+                        value: _expiry,
+                        onChanged: (d) => setState(() {
+                          // A date already in the past is usually an old record: no reminders by default.
+                          if (d != null && _expiry == null && !_isEdit) _remindOn = !d.isBefore(DateTime.now());
+                          _expiry = d;
+                        }),
+                      ),
+                    ),
                   ]),
                   if (_expiry != null)
+                    Row(children: [
+                      Expanded(
+                        child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+                          const Text('Reminders', style: TextStyle(fontWeight: FontWeight.w600)),
+                          Text(
+                            _remindOn
+                                ? 'Notifications before the date, and listed in Reminders'
+                                : 'Off: no notifications, not in Reminders (good for past records)',
+                            style: TextStyle(color: c.muted, fontSize: 13),
+                          ),
+                        ]),
+                      ),
+                      Switch(value: _remindOn, onChanged: (v) => setState(() => _remindOn = v)),
+                    ]),
+                  if (_expiry != null && _remindOn)
                     Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
                       Text(cat.dateVerb == 'Expires' ? 'Remind me before it expires' : 'Remind me before: ${cat.expiryLabel.toLowerCase()}', style: TextStyle(color: c.muted, fontSize: 13)),
                       const SizedBox(height: 8),

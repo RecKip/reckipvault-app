@@ -46,7 +46,7 @@ class _CategoryRecordsScreenState extends ConsumerState<CategoryRecordsScreen> {
         onRetry: () => ref.invalidate(recordsForCategoryProvider(widget.categoryId)),
         builder: (list) {
           final people = [for (final id in {for (final r in list) r.profileId}) if (profiles[id] != null) profiles[id]!];
-          final expiring = list.where((r) => r.daysLeft != null && r.daysLeft! <= 90).length;
+          final expiring = list.where((r) => r.remindsMe && r.daysLeft! <= 90).length;
           final filtered = _person == null ? list : list.where((r) => r.profileId == _person).toList();
           final shown = sortRecords(filtered, sort, inCategory: true);
           return PageBody(padding: const EdgeInsets.fromLTRB(18, 8, 18, 110), children: [

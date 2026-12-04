@@ -72,7 +72,7 @@ class ProfilesScreen extends ConsumerWidget {
 
     Widget row(Profile p) {
       final mine = records.where((r) => r.profileId == p.id);
-      final due = mine.where((r) => r.daysLeft != null && r.daysLeft! <= 30).length;
+      final due = mine.where((r) => r.remindsMe && r.daysLeft! <= 30).length;
       final memberCount = p.memberIds.length;
       return AppRow(
         leading: PersonAvatar(profile: p, radius: 22),

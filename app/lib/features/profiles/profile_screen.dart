@@ -211,7 +211,7 @@ class _Header extends ConsumerWidget {
     ];
     final color = personColor(profile.id, Theme.of(context).colorScheme);
     final records = (ref.watch(allRecordsProvider).valueOrNull ?? const <VaultRecord>[]).where((r) => r.profileId == profile.id).toList();
-    final expiring = records.where((r) => r.daysLeft != null && r.daysLeft! <= 90).length;
+    final expiring = records.where((r) => r.remindsMe && r.daysLeft! <= 90).length;
     final cards = (ref.watch(cardsProvider).valueOrNull ?? const <BusinessCard>[]).where((x) => x.profileId == profile.id).length;
     final notes = (ref.watch(notesProvider).valueOrNull ?? const <Note>[]).where((n) => n.profileId == profile.id).length;
     return Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [

@@ -2,7 +2,7 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:reckip/core/notifications.dart';
 import 'package:reckip/models/models.dart';
 
-VaultRecord _rec(String title, DateTime? expiry, List<int> days) => VaultRecord(
+VaultRecord _rec(String title, DateTime? expiry, List<int> days, {bool remind = true}) => VaultRecord(
       id: title,
       profileId: 'p',
       categoryId: 'c',
@@ -14,6 +14,7 @@ VaultRecord _rec(String title, DateTime? expiry, List<int> days) => VaultRecord(
       updatedAt: DateTime(2026),
       expiryDate: expiry,
       profileName: 'Alex',
+      remind: remind,
     );
 
 Note _note(String title, DateTime? at, {bool done = false}) => Note(
@@ -63,5 +64,18 @@ void main() {
       'ID card (Alex) expires today',
     ]);
     expect(alerts.first.route, '/notes/Road tax');
+  });
+
+  test('records with reminders off never alert', () {
+    final now = DateTime(2026, 1, 1, 8);
+    final alerts = upcomingAlerts(
+      records: [_rec('Old passport', DateTime(2026, 3, 1), [30, 7, 1], remind: false), _rec('Licence', DateTime(2026, 3, 1), [7])],
+      notes: const [],
+      now: now,
+    );
+    expect(alerts.every((a) => a.title.startsWith('Licence')), isTrue);
+    expect(alerts, hasLength(2));
+    expect(VaultRecord.fromMap({'id': 'x', 'profile_id': 'p', 'category_id': 'c', 'title': 't', 'updated_at': '2026-01-01T00:00:00Z'}).remind, isTrue,
+        reason: 'older records keep their reminders');
   });
 }

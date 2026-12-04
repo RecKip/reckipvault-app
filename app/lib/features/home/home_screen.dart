@@ -40,9 +40,9 @@ class HomeScreen extends ConsumerWidget {
     // Same order as your Records on your profile page (sort choice and your own order).
     final mine = sortRecords(records.where((r) => r.profileId == meId).toList(), RecordSort.saved);
     final myNotes = notes.where((n) => n.profileId == null || n.profileId == meId).toList();
-    final expired = mine.where((r) => (r.daysLeft ?? 1) < 0).length;
-    final soon = mine.where((r) => r.daysLeft != null && r.daysLeft! >= 0 && r.daysLeft! <= 30).length;
-    final next90 = mine.where((r) => r.daysLeft != null && r.daysLeft! >= 0 && r.daysLeft! <= 90).length;
+    final expired = mine.where((r) => r.remindsMe && r.daysLeft! < 0).length;
+    final soon = mine.where((r) => r.remindsMe && r.daysLeft! >= 0 && r.daysLeft! <= 30).length;
+    final next90 = mine.where((r) => r.remindsMe && r.daysLeft! >= 0 && r.daysLeft! <= 90).length;
     final reminders = myNotes.where((n) => n.hasOpenReminder).toList()..sort((a, b) => a.remindAt!.compareTo(b.remindAt!));
     final others = all.where((p) => p.id != meId).toList();
     final first = s.userName.split(' ').first;

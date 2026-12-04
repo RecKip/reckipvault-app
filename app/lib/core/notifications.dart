@@ -165,7 +165,7 @@ List<Alert> upcomingAlerts({
   final out = <Alert>[];
   for (final r in records) {
     final exp = r.expiryDate;
-    if (exp == null) continue;
+    if (exp == null || !r.remind) continue;
     final who = r.profileName == null ? '' : ' (${r.profileName})';
     for (final d in r.remindDays) {
       final day = exp.subtract(Duration(days: d));

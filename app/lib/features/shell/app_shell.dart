@@ -53,7 +53,7 @@ class _AppShellState extends ConsumerState<AppShell> {
     final records = ref.watch(allRecordsProvider).valueOrNull ?? const [];
     final notes = ref.watch(notesProvider).valueOrNull ?? const [];
     final soon = DateTime.now().add(const Duration(days: 30));
-    final due = records.where((r) => r.daysLeft != null && r.daysLeft! <= 30).length +
+    final due = records.where((r) => r.remindsMe && r.daysLeft! <= 30).length +
         notes.where((n) => n.hasOpenReminder && n.remindAt!.isBefore(soon)).length;
 
     Widget icon(int i, bool selected) {

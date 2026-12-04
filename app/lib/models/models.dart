@@ -220,6 +220,12 @@ class VaultRecord {
   /// Starred: shown above the other records.
   final bool pinned;
 
+  /// Reminders on (default). Off for past records you only keep for reference.
+  final bool remind;
+
+  /// Has a date you asked to be reminded about.
+  bool get remindsMe => remind && expiryDate != null;
+
   /// Present when the query joined the profile.
   final String? profileName;
 
@@ -236,6 +242,7 @@ class VaultRecord {
     this.sortIndex,
     this.catSortIndex,
     this.pinned = false,
+    this.remind = true,
     this.issueDate,
     this.expiryDate,
     this.notes,
@@ -270,6 +277,7 @@ class VaultRecord {
       sortIndex: (m['sort_index'] as num?)?.toInt(),
       catSortIndex: (m['cat_sort_index'] as num?)?.toInt(),
       pinned: m['pinned'] == true,
+      remind: m['remind'] != false,
       profileName: (m['profile_name'] as String?) ?? (prof is Map ? prof['full_name'] as String? : null),
     );
   }
@@ -282,6 +290,7 @@ class VaultRecord {
     DateTime? issueDate,
     DateTime? expiryDate,
     List<int> remindDays = const [30, 7, 1],
+    bool remind = true,
     bool isSensitive = false,
     String? notes,
     List<String> tags = const [],
@@ -294,6 +303,7 @@ class VaultRecord {
         'issue_date': _iso(issueDate),
         'expiry_date': _iso(expiryDate),
         'remind_days': remindDays,
+        'remind': remind,
         'is_sensitive': isSensitive,
         'notes': notes,
         'tags': tags,

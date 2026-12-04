@@ -1,19 +1,16 @@
 import 'dart:typed_data';
 
-import 'package:file_picker/file_picker.dart';
-import 'package:flutter/foundation.dart' show kIsWeb;
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
-import 'package:image_picker/image_picker.dart';
 
 import '../../cloud/share_sync.dart';
-import '../../core/scan.dart';
 import '../../core/theme.dart';
 import '../../data/providers.dart';
 import '../../models/models.dart';
 import '../../widgets/common.dart';
+import '../../widgets/add_files.dart';
 import '../../widgets/ui.dart';
 import '../files/file_viewer.dart';
 
@@ -45,29 +42,6 @@ class _RecordScreenState extends ConsumerState<RecordScreen> {
       if (mounted) showError(context, e);
     } finally {
       if (mounted) setState(() => _uploading = false);
-    }
-  }
-
-  Future<void> _pickFiles(VaultRecord r) async {
-    final res = await FilePicker.platform.pickFiles(allowMultiple: true, withData: true);
-    await _upload(r, [
-      for (final f in res?.files ?? const <PlatformFile>[])
-        if (f.bytes != null) (f.name, f.bytes!),
-    ]);
-  }
-
-  Future<void> _takePhoto(VaultRecord r) async {
-    final x = await ImagePicker().pickImage(source: ImageSource.camera, imageQuality: 85, maxWidth: 2400);
-    if (x == null) return;
-    await _upload(r, [(x.name.contains('.') ? x.name : '${x.name}.jpg', await x.readAsBytes())]);
-  }
-
-  Future<void> _scan(VaultRecord r) async {
-    try {
-      final doc = await scanDocument();
-      if (doc != null) await _upload(r, [doc]);
-    } catch (e) {
-      if (mounted) showError(context, 'Couldn\'t scan: $e');
     }
   }
 
@@ -212,25 +186,11 @@ class _RecordScreenState extends ConsumerState<RecordScreen> {
               const SizedBox(height: 14),
             ],
             if (!ShareSync.isViewOnly(r.profileId))
-            Wrap(spacing: 8, runSpacing: 8, children: [
-              if (canScanDocuments)
-                FilledButton.tonalIcon(
-                  onPressed: _uploading ? null : () => _scan(r),
-                  icon: const Icon(Icons.document_scanner_rounded),
-                  label: const Text('Scan document'),
-                ),
-              OutlinedButton.icon(
-                onPressed: _uploading ? null : () => _pickFiles(r),
-                icon: const Icon(Icons.attach_file_rounded),
-                label: const Text('Add files'),
-              ),
-              if (!kIsWeb)
-                OutlinedButton.icon(
-                  onPressed: _uploading ? null : () => _takePhoto(r),
-                  icon: const Icon(Icons.photo_camera_rounded),
-                  label: const Text('Take photo'),
-                ),
-            ]),
+            AddFilesArea(
+              busy: _uploading,
+              compact: files.isNotEmpty,
+              onFiles: (picked) => _upload(r, picked),
+            ),
           ]),
         ),
           ];
@@ -267,7 +227,7 @@ class _ExpiryCard extends StatelessWidget {
             : d <= 30
                 ? (Tone.warn, Icons.schedule_rounded, '$verb in $d ${d == 1 ? 'day' : 'days'}')
                 : (Tone.good, Icons.verified_rounded, due ? 'Next due ${fmtDate(record.expiryDate)}' : 'Valid');
-    final reminders = record.remindDays.isEmpty ? 'No reminders' : 'Reminders ${record.remindDays.map((x) => '${x}d').join(', ')} before';
+    final reminders = !record.remind || record.remindDays.isEmpty ? 'No reminders' : 'Reminders ${record.remindDays.map((x) => '${x}d').join(', ')} before';
     return NoticeBanner(icon: icon, tone: tone, title: title, subtitle: '${category?.expiryLabel ?? 'Expiry date'} ${fmtDate(record.expiryDate)}  ·  $reminders');
   }
 }

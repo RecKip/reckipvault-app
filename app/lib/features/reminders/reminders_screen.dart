@@ -73,7 +73,7 @@ class _RemindersScreenState extends ConsumerState<RemindersScreen> {
     final items = <_Item>[
       if (_filter != _Filter.notes)
         for (final r in recs)
-          if (r.expiryDate != null) _Item.record(r.expiryDate!, r),
+          if (r.remindsMe) _Item.record(r.expiryDate!, r),
       if (_filter != _Filter.documents)
         for (final n in nts)
           if (n.hasOpenReminder) _Item.note(n.remindAt!, n),
