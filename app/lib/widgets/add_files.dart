@@ -150,14 +150,13 @@ class _AddFilesAreaState extends State<AddFilesArea> {
     );
     if (_phone) return area;
     return DropTarget(
-      acceptedKinds: const {DropItemKind.file},
-      onEnter: (_) => setState(() => _over = true),
-      onLeave: () => setState(() => _over = false),
-      onDrop: (details) async {
+      onDragEntered: (_) => setState(() => _over = true),
+      onDragExited: (_) => setState(() => _over = false),
+      onDragDone: (details) async {
         setState(() => _over = false);
         final files = <PickedFile>[];
-        for (final item in details.items.whereType<DropFileItem>()) {
-          files.add((item.name, await item.file.readAsBytes()));
+        for (final f in details.files) {
+          files.add((f.name, await f.readAsBytes()));
         }
         if (files.isNotEmpty) await widget.onFiles(files);
       },
