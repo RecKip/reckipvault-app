@@ -152,6 +152,73 @@ class _SettingsScreenState extends ConsumerState<SettingsScreen> {
             Expanded(child: StatTile(value: '${LocalDb.files.length}', label: 'files')),
           ]),
 
+          const SectionLabel('Preferences'),
+          Group(children: [
+            AppRow(
+              leading: const IconTile(icon: Icons.category_rounded, size: 34),
+              title: 'Record types',
+              subtitle: 'Create, edit, delete and reorder',
+              chevron: true,
+              onTap: () => context.push('/settings/categories'),
+            ),
+            AppRow(
+              leading: const IconTile(icon: Icons.dark_mode_rounded, size: 34),
+              title: 'Appearance',
+              subtitle: switch (s.themeMode) {
+                ThemeMode.system => 'Match device',
+                ThemeMode.light => 'Light',
+                ThemeMode.dark => 'Dark',
+              },
+              chevron: true,
+              onTap: () => _pickTheme(s),
+            ),
+            AppRow(
+              leading: const IconTile(icon: Icons.notifications_active_rounded, size: 34),
+              title: 'Reminder time',
+              subtitle: kIsWeb
+                  ? 'Phone notifications use this time'
+                  : 'Expiry alerts arrive at ${TimeOfDay(hour: s.reminderHour, minute: 0).format(context)}',
+              chevron: true,
+              onTap: () => _pickHour(s),
+            ),
+          ]),
+
+          const SectionLabel('Security'),
+          Group(children: [
+            AppRow(
+              leading: const IconTile(icon: Icons.pin_rounded, size: 34),
+              title: 'Change PIN',
+              subtitle: '${s.pinLength}-digit PIN',
+              chevron: true,
+              onTap: () => context.push('/settings/pin'),
+            ),
+            if (_bioAvailable)
+              AppRow(
+                leading: IconTile(icon: defaultTargetPlatform == TargetPlatform.iOS ? Icons.face_rounded : Icons.fingerprint_rounded, size: 34),
+                title: bioLabel,
+                subtitle: 'Unlock without typing your PIN',
+                trailing: Switch(
+                  value: s.biometricEnabled,
+                  onChanged: (on) async {
+                    if (on && !await biometricUnlock('Turn on $biometricName for RecKip')) return;
+                    await s.setBiometric(on);
+                  },
+                ),
+              ),
+            AppRow(
+              leading: const IconTile(icon: Icons.timer_rounded, size: 34),
+              title: 'Auto-lock',
+              subtitle: _lockLabel(s.autoLockSeconds),
+              chevron: true,
+              onTap: () => _pickAutoLock(s),
+            ),
+            AppRow(
+              leading: const IconTile(icon: Icons.lock_rounded, size: 34),
+              title: 'Lock now',
+              onTap: () => LockGate.lockNow(context),
+            ),
+          ]),
+
           const SectionLabel('Account'),
           ListenableBuilder(
             listenable: CloudSync.instance,
@@ -220,73 +287,6 @@ class _SettingsScreenState extends ConsumerState<SettingsScreen> {
               ]);
             },
           ),
-
-          const SectionLabel('Security'),
-          Group(children: [
-            AppRow(
-              leading: const IconTile(icon: Icons.pin_rounded, size: 34),
-              title: 'Change PIN',
-              subtitle: '${s.pinLength}-digit PIN',
-              chevron: true,
-              onTap: () => context.push('/settings/pin'),
-            ),
-            if (_bioAvailable)
-              AppRow(
-                leading: IconTile(icon: defaultTargetPlatform == TargetPlatform.iOS ? Icons.face_rounded : Icons.fingerprint_rounded, size: 34),
-                title: bioLabel,
-                subtitle: 'Unlock without typing your PIN',
-                trailing: Switch(
-                  value: s.biometricEnabled,
-                  onChanged: (on) async {
-                    if (on && !await biometricUnlock('Turn on $biometricName for RecKip')) return;
-                    await s.setBiometric(on);
-                  },
-                ),
-              ),
-            AppRow(
-              leading: const IconTile(icon: Icons.timer_rounded, size: 34),
-              title: 'Auto-lock',
-              subtitle: _lockLabel(s.autoLockSeconds),
-              chevron: true,
-              onTap: () => _pickAutoLock(s),
-            ),
-            AppRow(
-              leading: const IconTile(icon: Icons.lock_rounded, size: 34),
-              title: 'Lock now',
-              onTap: () => LockGate.lockNow(context),
-            ),
-          ]),
-
-          const SectionLabel('Preferences'),
-          Group(children: [
-            AppRow(
-              leading: const IconTile(icon: Icons.category_rounded, size: 34),
-              title: 'Record types',
-              subtitle: 'Create, edit, delete and reorder',
-              chevron: true,
-              onTap: () => context.push('/settings/categories'),
-            ),
-            AppRow(
-              leading: const IconTile(icon: Icons.dark_mode_rounded, size: 34),
-              title: 'Appearance',
-              subtitle: switch (s.themeMode) {
-                ThemeMode.system => 'Match device',
-                ThemeMode.light => 'Light',
-                ThemeMode.dark => 'Dark',
-              },
-              chevron: true,
-              onTap: () => _pickTheme(s),
-            ),
-            AppRow(
-              leading: const IconTile(icon: Icons.notifications_active_rounded, size: 34),
-              title: 'Reminder time',
-              subtitle: kIsWeb
-                  ? 'Phone notifications use this time'
-                  : 'Expiry alerts arrive at ${TimeOfDay(hour: s.reminderHour, minute: 0).format(context)}',
-              chevron: true,
-              onTap: () => _pickHour(s),
-            ),
-          ]),
 
           const SectionLabel('Your data'),
           Group(children: [

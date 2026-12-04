@@ -5,6 +5,7 @@ import 'dart:typed_data';
 import 'package:crypto/crypto.dart';
 import 'package:cryptography/cryptography.dart';
 import 'package:flutter/widgets.dart';
+import 'package:hive_ce/hive.dart';
 
 import '../core/settings.dart';
 import '../data/local_db.dart';
@@ -98,7 +99,7 @@ class CloudSync extends ChangeNotifier with WidgetsBindingObserver {
   final applied = ValueNotifier<int>(0);
 
   static const maxFileBytes = 50 * 1024 * 1024;
-  static const syncedSettings = ['user_name', 'user_email', 'user_phone', 'user_avatar', 'me_profile_id', 'deleted_categories'];
+  static const syncedSettings = ['user_name', 'user_email', 'user_phone', 'user_avatar', 'me_profile_id', 'deleted_categories', 'shares_claimed'];
 
   SecretKey? _key;
   bool _resumed = false;
@@ -898,8 +899,35 @@ class CloudSync extends ChangeNotifier with WidgetsBindingObserver {
     notifyListeners();
   }
 
-  Future<void> shareProfile(String profileId, String toUsername, {required bool canEdit, bool hideSensitive = false}) =>
-      _shareAction((ss) => ss.share(profileId, toUsername, canEdit: canEdit, hideSensitive: hideSensitive));
+  Future<void> shareProfile(String profileId, String toUsername, {required bool canEdit, bool hideSensitive = false, bool claimable = false}) =>
+      _shareAction((ss) => ss.share(profileId, toUsername, canEdit: canEdit, hideSensitive: hideSensitive, claimable: claimable));
+
+  Future<void> setShareClaimable(ShareInfo s, bool claimable) => _shareAction((ss) => ss.setClaimable(s, claimable));
+
+  /// Profiles made for you that you haven't claimed yet.
+  List<ShareInfo> get claimOffers => [for (final s in shares) if (!s.mine && s.claimable && !ShareSync.claimedIds.contains(s.id)) s];
+
+  /// Makes a profile someone made for you your own profile: it becomes your
+  /// Home ("me"), stays shared with them, and is kept in your Drive too.
+  Future<void> claimProfile(String profileId) async {
+    final s = shares.where((x) => !x.mine && x.profileId == profileId).firstOrNull;
+    if (s == null) throw CloudError('This profile is no longer shared with you.');
+    await _shareAction((ss) async {
+      await ss.claim(s);
+      final old = LocalDb.meta.get('me_profile_id');
+      await LocalDb.meta.put('me_profile_id', profileId);
+      // Drop the empty "Me" this account started with; keep it if it has anything.
+      if (old != null && old != profileId) {
+        bool usedBy(Box<String> box) => LocalDb.rows(box).any((r) => r['profile_id'] == old);
+        if (!usedBy(LocalDb.records) && !usedBy(LocalDb.notes) && !usedBy(LocalDb.cards)) await LocalDb.profiles.delete(old);
+      }
+      final name = '${LocalDb.row(LocalDb.profiles, profileId)?['full_name'] ?? ''}';
+      if ((_m('user_name') ?? '').trim().isEmpty || _m('user_name') == 'Me') {
+        if (name.isNotEmpty) await LocalDb.meta.put('user_name', name);
+      }
+    });
+    await syncNow();
+  }
 
   Future<void> setShareRole(ShareInfo s, {required bool canEdit}) => _shareAction((ss) => ss.setRole(s, canEdit: canEdit));
   Future<void> stopSharing(ShareInfo s) => _shareAction((ss) => ss.stop(s));

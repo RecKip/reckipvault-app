@@ -137,4 +137,42 @@ void main() {
     expect(LocalDb.records.containsKey(passport.id), isFalse);
     expect(ShareSync.roleFor(mia.id), isNull);
   });
+
+  test('a profile made for someone can be claimed as their own, and stays theirs', () async {
+    // Alex made a profile for Sam, with a record
+    await resume(a, 'alex@gmail.com');
+    final samP = await ProfilesRepository().create(Profile.editable(fullName: 'Sam Morgan', relationship: 'Spouse'));
+    final lic = await RecordsRepository().create(VaultRecord.editable(profileId: samP.id, categoryId: 'driving', title: 'Driving licence', fields: const {}));
+    await cloud.shareProfile(samP.id, 'sam', canEdit: true, claimable: true);
+    expect(cloud.shares.single.claimable, isTrue);
+
+    // Sam is offered it and claims it
+    await resume(b, 'sam@gmail.com');
+    final oldMe = ProfilesRepository.meId;
+    expect(cloud.claimOffers.map((s) => s.profileId), [samP.id]);
+    expect(ShareSync.canClaim(samP.id), isTrue);
+    await cloud.claimProfile(samP.id);
+    expect(cloud.status, CloudStatus.synced, reason: cloud.error);
+    expect(ProfilesRepository.meId, samP.id, reason: 'it is Sam\'s Home profile now');
+    expect(LocalDb.profiles.containsKey(oldMe), isFalse, reason: 'the empty starter profile is replaced');
+    expect(cloud.claimOffers, isEmpty);
+    expect(ShareSync.isClaimed(samP.id), isTrue);
+    expect(ShareSync.isViewOnly(samP.id), isFalse);
+    expect(ShareSync.sharedInRows().profiles.contains(samP.id), isFalse, reason: 'now kept in Sam\'s own Drive too');
+
+    // Sam edits; Alex sees the change and that it was claimed
+    await RecordsRepository().update(lic.id, {'title': 'Driving licence (UK)'});
+    await cloud.syncNow();
+    await resume(a, 'alex@gmail.com');
+    expect((await RecordsRepository().get(lic.id)).title, 'Driving licence (UK)');
+    expect(cloud.shares.single.claimed, isTrue);
+
+    // Alex stops sharing: Sam keeps it
+    await cloud.stopSharing(cloud.shares.single);
+    await resume(b, 'sam@gmail.com');
+    expect(LocalDb.profiles.containsKey(samP.id), isTrue, reason: 'a claimed profile stays');
+    expect((await RecordsRepository().get(lic.id)).title, 'Driving licence (UK)');
+    expect(ShareSync.roleFor(samP.id), isNull);
+    expect(ProfilesRepository.meId, samP.id);
+  });
 }

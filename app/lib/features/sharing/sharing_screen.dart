@@ -10,7 +10,13 @@ import '../../data/providers.dart';
 import '../../widgets/common.dart';
 import '../../widgets/ui.dart';
 
-String _role(ShareInfo s) => s.canEdit ? 'Can edit' : (s.hideSensitive ? 'View only, no sensitive details' : 'View only');
+String _role(ShareInfo s) => s.claimed
+    ? 'Claimed as their own profile · both of you can edit'
+    : s.claimable
+        ? 'Their own profile · waiting for them to claim it'
+        : s.canEdit
+            ? 'Can edit'
+            : (s.hideSensitive ? 'View only, no sensitive details' : 'View only');
 
 /// "Share with a RecKip user" on the Share profile screen: add people by
 /// username, change what they can do, or stop sharing.
@@ -26,6 +32,7 @@ class _LiveShareSectionState extends State<LiveShareSection> {
   final _name = TextEditingController();
   bool _canEdit = false;
   bool _hideSensitive = false;
+  bool _theirs = false;
   bool _busy = false;
   String? _error;
 
@@ -63,7 +70,7 @@ class _LiveShareSectionState extends State<LiveShareSection> {
     if (err != null) return setState(() => _error = err);
     final who = ShareSync.normalize(_name.text);
     await _run(() async {
-      await CloudSync.instance.shareProfile(widget.profileId, who, canEdit: _canEdit, hideSensitive: _hideSensitive);
+      await CloudSync.instance.shareProfile(widget.profileId, who, canEdit: _canEdit, hideSensitive: _hideSensitive, claimable: _canEdit && _theirs);
       _name.clear();
     }, done: 'Shared with @$who');
   }
@@ -117,8 +124,17 @@ class _LiveShareSectionState extends State<LiveShareSection> {
                 onSelectionChanged: (v) => setState(() {
                   _canEdit = v.first;
                   if (_canEdit) _hideSensitive = false;
+                  if (!_canEdit) _theirs = false;
                 }),
               ),
+              if (_canEdit)
+                SwitchListTile(
+                  contentPadding: EdgeInsets.zero,
+                  value: _theirs,
+                  onChanged: (v) => setState(() => _theirs = v),
+                  title: const Text('This is their own profile'),
+                  subtitle: const Text('They can claim it in their RecKip as their profile, instead of starting again'),
+                ),
               if (!_canEdit)
                 SwitchListTile(
                   contentPadding: EdgeInsets.zero,
@@ -130,7 +146,9 @@ class _LiveShareSectionState extends State<LiveShareSection> {
               Padding(
                 padding: const EdgeInsets.only(top: 6, bottom: 12),
                 child: Text(
-                  _canEdit
+                  _canEdit && _theirs
+                      ? 'They get a "Make it yours" prompt. Once claimed, it becomes their Home profile; you both keep editing it, and it stays theirs even if you stop sharing.'
+                      : _canEdit
                       ? 'They can add and change records on this profile; changes sync both ways.'
                       : 'They see this profile and your updates. Only you can change it.',
                   style: TextStyle(color: c.muted, fontSize: 13),
@@ -183,6 +201,9 @@ class _OwnedShareRow extends StatelessWidget {
               await onAction(() => cloud.setShareRole(share, canEdit: false), done: '@${share.recipientName} can now only view');
             case 'edit':
               await onAction(() => cloud.setShareRole(share, canEdit: true), done: '@${share.recipientName} can now edit');
+            case 'theirs':
+              await onAction(() => cloud.setShareClaimable(share, !share.claimable),
+                  done: share.claimable ? 'No longer offered to @${share.recipientName}' : '@${share.recipientName} can now claim it');
             case 'stop':
               final ok = await confirm(
                 context,
@@ -194,8 +215,10 @@ class _OwnedShareRow extends StatelessWidget {
           }
         },
         itemBuilder: (_) => [
-          CheckedPopupMenuItem(value: 'view', checked: !share.canEdit, child: const Text('View only')),
+          CheckedPopupMenuItem(value: 'view', checked: !share.canEdit, enabled: !share.claimed, child: const Text('View only')),
           CheckedPopupMenuItem(value: 'edit', checked: share.canEdit, child: const Text('Can edit')),
+          if (!share.claimed)
+            CheckedPopupMenuItem(value: 'theirs', checked: share.claimable, child: const Text('Their own profile (can claim)')),
           const PopupMenuDivider(),
           const PopupMenuItem(value: 'stop', child: Text('Stop sharing')),
         ],
@@ -375,12 +398,68 @@ class LiveSharedBanner extends StatelessWidget {
   Widget build(BuildContext context) {
     final owner = ShareSync.sharedBy(profileId);
     final view = ShareSync.isViewOnly(profileId);
+    if (ShareSync.canClaim(profileId)) return ClaimProfileBanner(profileId: profileId, owner: owner);
+    if (ShareSync.isClaimed(profileId)) {
+      return NoticeBanner(
+        icon: Icons.verified_user_rounded,
+        title: 'Your profile',
+        subtitle: 'Also kept up to date with @${owner ?? 'someone'}. It stays yours if they stop sharing.',
+        tone: Tone.good,
+        onTap: () => context.push('/settings/sharing'),
+      );
+    }
     return NoticeBanner(
       icon: view ? Icons.visibility_rounded : Icons.group_rounded,
       title: 'Shared by @${owner ?? 'someone'}',
       subtitle: view ? 'View only. Updates from them appear automatically.' : 'You can edit. Changes sync to both of you.',
       tone: Tone.accent,
       onTap: () => context.push('/settings/sharing'),
+    );
+  }
+}
+
+/// "@alex made this profile for you. Make it yours" (Home and the profile page).
+class ClaimProfileBanner extends StatefulWidget {
+  const ClaimProfileBanner({super.key, required this.profileId, this.owner, this.name});
+  final String profileId;
+  final String? owner;
+  final String? name;
+
+  @override
+  State<ClaimProfileBanner> createState() => _ClaimProfileBannerState();
+}
+
+class _ClaimProfileBannerState extends State<ClaimProfileBanner> {
+  bool _busy = false;
+
+  Future<void> _claim() async {
+    final ok = await confirm(
+      context,
+      title: 'Make ${widget.name ?? 'this profile'} yours?',
+      message: 'It becomes your profile on Home, with all its records. @${widget.owner ?? 'They'} can still see and update it, '
+          'and it stays yours even if they stop sharing. If your current profile is empty, this one replaces it.',
+      action: 'Make it mine',
+    );
+    if (!ok || !mounted) return;
+    setState(() => _busy = true);
+    try {
+      await CloudSync.instance.claimProfile(widget.profileId);
+      if (mounted) ScaffoldMessenger.of(context).showSnackBar(const SnackBar(content: Text('It\'s your profile now')));
+    } on CloudError catch (e) {
+      if (mounted) ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text(e.message)));
+    } finally {
+      if (mounted) setState(() => _busy = false);
+    }
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    return NoticeBanner(
+      icon: Icons.how_to_reg_rounded,
+      title: '@${widget.owner ?? 'Someone'} made ${widget.name == null ? 'this profile' : '"${widget.name}"'} for you',
+      subtitle: _busy ? 'Making it yours…' : 'Tap to make it your profile, with its records, instead of starting again.',
+      tone: Tone.accent,
+      onTap: _busy ? null : _claim,
     );
   }
 }

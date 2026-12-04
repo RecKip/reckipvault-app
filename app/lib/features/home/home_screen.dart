@@ -12,6 +12,8 @@ import '../../widgets/common.dart';
 import '../../widgets/ui.dart';
 import '../records/record_order.dart';
 import '../cards/person_cards.dart';
+import '../../cloud/cloud_sync.dart';
+import '../sharing/sharing_screen.dart';
 import '../cloud/sync_status.dart';
 import 'home_stats.dart';
 import 'key_documents_card.dart';
@@ -35,14 +37,8 @@ class HomeScreen extends ConsumerWidget {
     final meId = ProfilesRepository.meId;
     final me = all.where((p) => p.id == meId).firstOrNull;
 
-    final mine = records.where((r) => r.profileId == meId).toList()
-      ..sort((a, b) {
-        // dated records soonest first, then everything else by last update
-        if (a.expiryDate != null && b.expiryDate != null) return a.expiryDate!.compareTo(b.expiryDate!);
-        if (a.expiryDate != null) return -1;
-        if (b.expiryDate != null) return 1;
-        return b.updatedAt.compareTo(a.updatedAt);
-      });
+    // Same order as your Records on your profile page (sort choice and your own order).
+    final mine = sortRecords(records.where((r) => r.profileId == meId).toList(), RecordSort.saved);
     final myNotes = notes.where((n) => n.profileId == null || n.profileId == meId).toList();
     final expired = mine.where((r) => (r.daysLeft ?? 1) < 0).length;
     final soon = mine.where((r) => r.daysLeft != null && r.daysLeft! >= 0 && r.daysLeft! <= 30).length;
@@ -197,6 +193,20 @@ class HomeScreen extends ConsumerWidget {
             ],
             const SizedBox(height: 10),
             const SyncStatusLine(onlyWhenAttention: true),
+            ListenableBuilder(
+              listenable: CloudSync.instance,
+              builder: (context, _) => Column(children: [
+                for (final s in CloudSync.instance.claimOffers)
+                  Padding(
+                    padding: const EdgeInsets.only(top: 8),
+                    child: ClaimProfileBanner(
+                      profileId: s.profileId,
+                      owner: s.ownerName,
+                      name: s.title,
+                    ),
+                  ),
+              ]),
+            ),
             const SizedBox(height: 4),
             HomeStats(tiles: [
               HomeStat(

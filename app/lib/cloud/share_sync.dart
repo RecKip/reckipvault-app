@@ -29,6 +29,10 @@ class ShareInfo {
   bool get canEdit => doc['role'] == 'edit';
   String get role => canEdit ? 'edit' : 'view';
   bool get hideSensitive => doc['hideSensitive'] == true;
+
+  /// The owner made this profile for the other person, who can claim it as theirs.
+  bool get claimable => canEdit && doc['claimable'] == true;
+  bool get claimed => doc['claimedAt'] != null;
   DateTime? get updatedAt =>
       doc['updatedAt'] is int ? DateTime.fromMillisecondsSinceEpoch(doc['updatedAt'] as int) : null;
 }
@@ -70,6 +74,13 @@ class ShareSync {
   static bool isViewOnly(String profileId) => roleFor(profileId) == 'view';
   static String? sharedBy(String profileId) => sharedIn[profileId]?['owner'] as String?;
 
+  /// Shared with you as your own profile, not claimed yet / already claimed.
+  static bool canClaim(String profileId) => sharedIn[profileId]?['claimable'] == true && !isClaimed(profileId);
+  static bool isClaimed(String profileId) => sharedIn[profileId]?['claimed'] == true;
+
+  /// Share ids you claimed (synced to your other devices).
+  static Set<String> get claimedIds => ((jsonDecode(LocalDb.meta.get('shares_claimed') ?? '[]') as List)).cast<String>().toSet();
+
   static Set<String> get _hidden => ((jsonDecode(LocalDb.meta.get('shares_hidden') ?? '[]') as List)).cast<String>().toSet();
 
   // ------------------------------------------------------------ what's in a profile
@@ -102,7 +113,7 @@ class ShareSync {
 
   /// Everything of profiles shared with you (kept out of your Drive sync).
   static ({Set<String> profiles, Set<String> rowIds, Set<String> files}) sharedInRows() {
-    final pids = sharedIn.keys.toSet();
+    final pids = {for (final e in sharedIn.entries) if (e.value['claimed'] != true) e.key};
     final ids = <String>{};
     final files = <String>{};
     for (final pid in pids) {
@@ -162,7 +173,7 @@ class ShareSync {
       _nameRule.hasMatch(normalize(name)) ? null : 'Use 3–24 letters, numbers, dots or underscores.';
 
   // ------------------------------------------------------------ share / stop
-  Future<ShareInfo> share(String pid, String toUsername, {required bool canEdit, bool hideSensitive = false}) async {
+  Future<ShareInfo> share(String pid, String toUsername, {required bool canEdit, bool hideSensitive = false, bool claimable = false}) async {
     if (username == null) throw CloudError('Choose your username first (Account and sync).');
     final name = normalize(toUsername);
     final user = await api.getDoc('usernames/$name');
@@ -186,6 +197,7 @@ class ShareSync {
       'editors': canEdit ? [user['uid']] : <String>[],
       'role': canEdit ? 'edit' : 'view',
       'hideSensitive': !canEdit && hideSensitive,
+      'claimable': canEdit && claimable,
       'profileId': pid,
       'title': await CloudCrypto.seal(shareKey, utf8.encode(profileName)),
       'key': await CloudCrypto.seal(wrap, await shareKey.extractBytes()),
@@ -208,8 +220,34 @@ class ShareSync {
       'role': canEdit ? 'edit' : 'view',
       'editors': canEdit ? [doc['recipient']] : <String>[],
       if (canEdit) 'hideSensitive': false,
+      if (!canEdit) 'claimable': false,
     });
     await LocalDb.meta.delete('share_state_${s.id}'); // re-upload with the new rules
+  }
+
+  /// Owner: let the other person claim this profile as their own (or not).
+  Future<void> setClaimable(ShareInfo s, bool claimable) async {
+    final doc = await api.getDoc('shares/${s.id}');
+    if (doc == null) return;
+    await api.setDoc('shares/${s.id}', {
+      ...doc,
+      'claimable': claimable,
+      if (claimable) ...{'role': 'edit', 'editors': [doc['recipient']], 'hideSensitive': false},
+    });
+  }
+
+  /// Recipient: make a profile made for you your own. It stays shared (both
+  /// of you can edit), and is now also kept in your own Google Drive, so it
+  /// stays yours even if the owner stops sharing.
+  Future<void> claim(ShareInfo s) async {
+    final doc = await api.getDoc('shares/${s.id}');
+    if (doc == null) throw CloudError('This profile is no longer shared with you.');
+    if (doc['claimable'] != true || doc['role'] != 'edit') throw CloudError('@${doc['ownerName']} has not offered this profile to you.');
+    await api.setDoc('shares/${s.id}', {...doc, 'claimedAt': DateTime.now().millisecondsSinceEpoch});
+    await LocalDb.meta.put('shares_claimed', jsonEncode((claimedIds..add(s.id)).toList()));
+    final m = sharedIn;
+    if (m[s.profileId] != null) m[s.profileId]!['claimed'] = true;
+    await _saveSharedIn(m);
   }
 
   /// Owner: stop sharing; the other person's copy disappears on their next sync.
@@ -238,7 +276,11 @@ class ShareSync {
   Future<void> leave(ShareInfo s) async {
     final hidden = _hidden..add(s.id);
     await LocalDb.meta.put('shares_hidden', jsonEncode(hidden.toList()));
-    await _removeLocalCopy(s.profileId);
+    if (isClaimed(s.profileId)) {
+      await _saveSharedIn(sharedIn..remove(s.profileId)); // yours now: keep it
+    } else {
+      await _removeLocalCopy(s.profileId);
+    }
   }
 
   // ------------------------------------------------------------ sync
@@ -259,10 +301,19 @@ class ShareSync {
   Future<List<ShareInfo>> syncAll() async {
     final shares = await list();
     final hidden = _hidden;
+    final claimed = claimedIds;
     final incoming = <String, Map<String, dynamic>>{};
     for (final s in shares) {
       if (!s.mine && hidden.contains(s.id)) continue;
-      if (!s.mine) incoming[s.profileId] = {'id': s.id, 'owner': s.ownerName, 'role': s.role};
+      if (!s.mine) {
+        incoming[s.profileId] = {
+          'id': s.id,
+          'owner': s.ownerName,
+          'role': s.role,
+          'claimable': s.claimable,
+          'claimed': s.claimable && claimed.contains(s.id),
+        };
+      }
     }
     // Mark incoming profiles before applying, so they stay out of Drive sync.
     final before = sharedIn;
@@ -272,8 +323,9 @@ class ShareSync {
       await _syncOne(s.id, s.doc);
     }
     // Shares that ended: remove the copy.
-    for (final pid in before.keys) {
-      if (!incoming.containsKey(pid)) await _removeLocalCopy(pid);
+    for (final e in before.entries) {
+      // A profile you claimed is yours: it stays when the share ends.
+      if (!incoming.containsKey(e.key) && e.value['claimed'] != true) await _removeLocalCopy(e.key);
     }
     return shares;
   }

@@ -38,7 +38,7 @@ service cloud.firestore {
       allow update: if request.auth != null && (
         (resource.data.owner == request.auth.uid && request.resource.data.owner == request.auth.uid)
         || (request.auth.uid in resource.data.editors
-            && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['gen', 'chunks', 'updatedAt', 'device'])));
+            && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['gen', 'chunks', 'updatedAt', 'device', 'claimedAt'])));
       allow delete: if request.auth != null && resource.data.owner == request.auth.uid;
       match /{rest=**} {
         allow read: if request.auth != null
