@@ -9,12 +9,12 @@ import '../../widgets/ui.dart';
 
 const appSiteUrl = 'https://reckip.github.io/reckipvault-app/';
 const appWebUrl = 'https://reckip.github.io/reckipvault-app/app/';
-const appApkUrl = 'https://github.com/RecKip/reckipvault-app/releases/latest/download/RecKip.apk';
+const appApkUrl = 'https://github.com/RecKip/reckipvault-app/releases/latest/download/RecKip-Vault.apk';
 
-const _inviteText = 'I keep my family\'s documents, ID cards and reminders in RecKip. '
+const _inviteText = 'I keep my family\'s documents, ID cards and reminders in RecKip Vault. '
     'Get it for Android, iPhone or the web: $appSiteUrl';
 
-/// Invite someone to install RecKip: QR code, link, and the share sheet.
+/// Invite someone to install RecKip Vault: QR code, link, and the share sheet.
 class ShareAppScreen extends StatelessWidget {
   const ShareAppScreen({super.key});
 
@@ -28,13 +28,13 @@ class ShareAppScreen extends StatelessWidget {
     final c = context.c;
     const color = Color(0xFF534AB7);
     return Scaffold(
-      appBar: AppBar(title: const Text('Share RecKip')),
+      appBar: AppBar(title: const Text('Share RecKip Vault')),
       body: PageBody(children: [
         ColorHero(
           color: color,
           icon: Icons.ios_share_rounded,
           child: Column(children: [
-            Text('Invite someone to RecKip', textAlign: TextAlign.center, style: Theme.of(context).textTheme.titleLarge),
+            Text('Invite someone to RecKip Vault', textAlign: TextAlign.center, style: Theme.of(context).textTheme.titleLarge),
             const SizedBox(height: 6),
             Text('They scan the code or open the link, then pick Android, iPhone or web.',
                 textAlign: TextAlign.center, style: TextStyle(color: c.muted, fontSize: 13.5)),
@@ -49,7 +49,7 @@ class ShareAppScreen extends StatelessWidget {
             const SizedBox(height: 18),
             Wrap(alignment: WrapAlignment.center, spacing: 10, runSpacing: 10, children: [
               FilledButton.icon(
-                onPressed: () => Share.share(_inviteText, subject: 'RecKip'),
+                onPressed: () => Share.share(_inviteText, subject: 'RecKip Vault'),
                 icon: const Icon(Icons.share_rounded, size: 20),
                 label: const Text('Share invite'),
               ),
@@ -68,7 +68,7 @@ class ShareAppScreen extends StatelessWidget {
           _LinkRow(icon: Icons.language_rounded, color: const Color(0xFF993556), title: 'Web', subtitle: 'Use it in any browser', url: appWebUrl, onCopy: () => _copy(context, appWebUrl)),
         ]),
         const SizedBox(height: 14),
-        Text('Each person gets their own private RecKip. To give someone access to a profile, use Sharing in Settings.',
+        Text('Each person gets their own private RecKip Vault. To give someone access to a profile, use Sharing in Settings.',
             textAlign: TextAlign.center, style: TextStyle(color: c.muted, fontSize: 12.5)),
       ]),
     );

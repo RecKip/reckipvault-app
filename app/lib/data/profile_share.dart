@@ -50,8 +50,14 @@ class NeedsPassword implements Exception {}
 /// other person imports it as a read-only "Shared by …" profile. Importing a
 /// newer file from the same person replaces the old copy.
 class ProfileShare {
-  static const format = 'reckip-share';
-  static const lockedFormat = 'reckip-share-locked';
+  static const format = 'reckip-vault-share';
+  static const lockedFormat = 'reckip-vault-share-locked';
+
+  /// Share files made before the app was renamed RecKip Vault (.reckip files) still open.
+  static const _legacyFormat = 'reckip-share';
+  static const _legacyLockedFormat = 'reckip-share-locked';
+  static bool _isPlain(Object? f) => f == format || f == _legacyFormat;
+  static bool _isLocked(Object? f) => f == lockedFormat || f == _legacyLockedFormat;
   static const _iterations = 210000;
 
   static Set<String> _secretKeys(String categoryId) {
@@ -151,7 +157,7 @@ class ProfileShare {
   static bool isLocked(Uint8List bytes) {
     try {
       final doc = jsonDecode(utf8.decode(bytes));
-      return doc is Map && doc['format'] == lockedFormat;
+      return doc is Map && _isLocked(doc['format']);
     } catch (_) {
       return false;
     }
@@ -163,9 +169,9 @@ class ProfileShare {
     try {
       doc = jsonDecode(utf8.decode(bytes));
     } catch (_) {
-      throw const FormatException('That file isn\'t a RecKip share file.');
+      throw const FormatException('That file isn\'t a RecKip Vault share file.');
     }
-    if (doc is Map && doc['format'] == lockedFormat) {
+    if (doc is Map && _isLocked(doc['format'])) {
       if (password == null || password.isEmpty) throw NeedsPassword();
       final salt = base64Decode(doc['salt'] as String);
       final key = await Pbkdf2.hmacSha256(iterations: (doc['iterations'] as num).toInt(), bits: 256)
@@ -178,7 +184,7 @@ class ProfileShare {
         throw WrongPassword();
       }
     }
-    if (doc is! Map || doc['format'] != format) throw const FormatException('That file isn\'t a RecKip share file.');
+    if (doc is! Map || !_isPlain(doc['format'])) throw const FormatException('That file isn\'t a RecKip Vault share file.');
     return Map<String, dynamic>.from(doc);
   }
 

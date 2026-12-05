@@ -38,7 +38,7 @@ class _ApprovalViewState extends State<ApprovalView> {
       Text('Approve this device', style: Theme.of(context).textTheme.headlineMedium, textAlign: TextAlign.center),
       const SizedBox(height: 10),
       Text(
-        'To keep your records safe, a new device needs approval. Open RecKip on a phone or computer you already use, '
+        'To keep your records safe, a new device needs approval. Open RecKip Vault on a phone or computer you already use, '
         'go to Settings → Account and tap Approve next to "${me?.name ?? 'this device'}". This page continues by itself.',
         textAlign: TextAlign.center,
         style: TextStyle(color: c.muted, height: 1.5),

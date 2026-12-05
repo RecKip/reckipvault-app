@@ -1,6 +1,6 @@
 import 'package:flutter/material.dart';
 
-/// RecKip's design tokens. Same language as PassKey Vault and Ledgerly:
+/// RecKip Vault's design tokens. Same language as RecKip Pass and RecKip Spend:
 /// cool grey-blue page, white cards with hairline borders, 18px radii,
 /// Space Grotesk headings over Inter, filled inputs, pill chips.
 @immutable

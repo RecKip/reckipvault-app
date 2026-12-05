@@ -23,7 +23,7 @@ class ViewerFile {
   bool get isCsv => _ext == 'csv' || mime == 'text/csv';
   bool get isText => !isCsv && (mime.startsWith('text/') || const ['txt', 'md', 'json', 'log', 'vcf'].contains(_ext));
 
-  /// Whether RecKip can show this file itself.
+  /// Whether RecKip Vault can show this file itself.
   bool get viewable => isImage || isPdf || isWord || isExcel || isCsv || isText;
 
   String get _ext {
@@ -137,7 +137,7 @@ class _FileViewerState extends State<FileViewer> {
   Widget _unsupported(ViewerFile f) => Builder(
         builder: (b) => _Message(
           icon: Icons.description_rounded,
-          text: '${f.ext} files can\'t be shown inside RecKip. Open them in another app or save a copy.',
+          text: '${f.ext} files can\'t be shown inside RecKip Vault. Open them in another app or save a copy.',
           action: Column(mainAxisSize: MainAxisSize.min, children: [
             FilledButton.icon(
               onPressed: () => _share(b),

@@ -92,9 +92,9 @@ class NotificationService {
         body,
         const NotificationDetails(
           android: AndroidNotificationDetails(
-            'reckip_security',
+            'reckip_vault_security',
             'Sign-in alerts',
-            channelDescription: 'New sign-ins to your RecKip account',
+            channelDescription: 'New sign-ins to your RecKip Vault account',
             importance: Importance.high,
             priority: Priority.high,
           ),
@@ -123,7 +123,7 @@ class NotificationService {
     }
     const details = NotificationDetails(
       android: AndroidNotificationDetails(
-        'reckip_reminders',
+        'reckip_vault_reminders',
         'Reminders',
         channelDescription: 'Document expiry and note reminders',
         importance: Importance.high,

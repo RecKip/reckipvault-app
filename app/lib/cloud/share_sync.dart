@@ -9,7 +9,7 @@ import 'cloud_crypto.dart';
 import 'firebase_rest.dart';
 import 'merge.dart';
 
-/// One live share of a profile between its owner and one other RecKip user.
+/// One live share of a profile between its owner and one other RecKip Vault user.
 class ShareInfo {
   ShareInfo(this.id, this.doc, {required this.myUid, this.title});
   final String id;
@@ -177,7 +177,7 @@ class ShareSync {
     if (username == null) throw CloudError('Choose your username first (Account and sync).');
     final name = normalize(toUsername);
     final user = await api.getDoc('usernames/$name');
-    if (user == null) throw CloudError('No RecKip user is called @$name.');
+    if (user == null) throw CloudError('No RecKip Vault user is called @$name.');
     if (user['uid'] == uid) throw CloudError("That's you. Enter the other person's username.");
     final existing = (await list()).where((s) => s.mine && s.profileId == pid && s.doc['recipient'] == user['uid']);
     if (existing.isNotEmpty) throw CloudError('This profile is already shared with @$name.');

@@ -73,7 +73,7 @@
   }
 }
 
-// Contact form: saved to the `feedback` collection in RecKip's Firestore
+// Contact form: saved to the `feedback` collection in RecKip Vault's Firestore
 // (create-only rules). The deploy fills in the project from app/lib/cloud/cloud_config.dart.
 {
   const API_KEY = '__FIREBASE_API_KEY__';

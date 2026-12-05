@@ -3,14 +3,14 @@ import 'dart:io';
 
 import 'package:flutter_test/flutter_test.dart';
 import 'package:hive_ce/hive.dart';
-import 'package:reckip/core/settings.dart';
-import 'package:reckip/data/local_db.dart';
-import 'package:reckip/data/repositories.dart';
-import 'package:reckip/models/models.dart';
+import 'package:reckip_vault/core/settings.dart';
+import 'package:reckip_vault/data/local_db.dart';
+import 'package:reckip_vault/data/repositories.dart';
+import 'package:reckip_vault/models/models.dart';
 
 void main() {
   test('data on disk is encrypted', () async {
-    final dir = await Directory.systemTemp.createTemp('reckip_enc');
+    final dir = await Directory.systemTemp.createTemp('reckip_vault_enc');
     await LocalDb.openAt(dir.path);
     final p = await ProfilesRepository().create(Profile.editable(fullName: 'Mia Morgan'));
     await RecordsRepository().create(VaultRecord.editable(
@@ -36,7 +36,7 @@ void main() {
   });
 
   test('data from before encryption is moved over and the old copy removed', () async {
-    final dir = await Directory.systemTemp.createTemp('reckip_mig');
+    final dir = await Directory.systemTemp.createTemp('reckip_vault_mig');
     Hive.init(dir.path);
     final oldRecords = await Hive.openBox<String>('records');
     await oldRecords.put('r1', jsonEncode({'id': 'r1', 'profile_id': 'p1', 'category_id': 'other', 'title': 'Old record', 'fields': {}}));

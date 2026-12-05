@@ -67,7 +67,7 @@ class CloudCrypto {
       remotePublicKey: SimplePublicKey(theirPublic, type: KeyPairType.x25519),
     );
     return Hkdf(hmac: Hmac.sha256(), outputLength: 32)
-        .deriveKey(secretKey: shared, nonce: utf8.encode(shareId), info: utf8.encode('reckip-share-v1'));
+        .deriveKey(secretKey: shared, nonce: utf8.encode(shareId), info: utf8.encode('reckip-vault-share-v1'));
   }
 
   // ---------------------------------------------------------------- PIN / password keys

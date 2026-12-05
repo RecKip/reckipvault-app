@@ -27,7 +27,7 @@ Future<bool> biometricAvailable() async {
   }
 }
 
-const _fingerprint = MethodChannel('reckip/fingerprint');
+const _fingerprint = MethodChannel('reckip_vault/fingerprint');
 
 Future<bool> biometricUnlock(String reason) async {
   // Android: ask for a strong biometric (the fingerprint sensor) when one is
@@ -157,7 +157,7 @@ class _LockScreenState extends State<_LockScreen> {
   }
 
   Future<void> _tryBio() async {
-    if (await biometricUnlock('Unlock RecKip')) {
+    if (await biometricUnlock('Unlock RecKip Vault')) {
       await s.noteSuccess();
       widget.onUnlocked();
     }
@@ -225,7 +225,7 @@ class _LockScreenState extends State<_LockScreen> {
               const SizedBox(height: 34),
               Text(name.isEmpty ? 'Welcome back' : 'Welcome back, $name', style: Theme.of(context).textTheme.headlineMedium, textAlign: TextAlign.center),
               const SizedBox(height: 6),
-              Text('Enter your PIN to open RecKip', style: TextStyle(color: c.muted, fontSize: 15)),
+              Text('Enter your PIN to open RecKip Vault', style: TextStyle(color: c.muted, fontSize: 15)),
               const SizedBox(height: 28),
               PinPad(
                 key: _pad,
@@ -261,8 +261,8 @@ class _LockScreenState extends State<_LockScreen> {
         Text('Forgot your PIN?', textAlign: TextAlign.center, style: Theme.of(context).textTheme.headlineMedium),
         const SizedBox(height: 10),
         Text(
-          'Your records are stored only on this device and RecKip has no account to recover from, '
-          'so a forgotten PIN can\'t be reset. You can erase RecKip here and start again, '
+          'Your records are stored only on this device and RecKip Vault has no account to recover from, '
+          'so a forgotten PIN can\'t be reset. You can erase RecKip Vault here and start again, '
           'then restore your latest backup file.',
           textAlign: TextAlign.center,
           style: TextStyle(color: c.muted, fontSize: 15, height: 1.5),

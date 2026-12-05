@@ -48,8 +48,8 @@ jobs:
           KEY_B64: ${{ secrets.ANDROID_KEYSTORE_BASE64 }}
         run: |
           if [ -n "$KEY_B64" ]; then
-            echo "$KEY_B64" | base64 -d > "$RUNNER_TEMP/reckip-upload.jks"
-            echo "RECKIP_KEYSTORE=$RUNNER_TEMP/reckip-upload.jks" >> "$GITHUB_ENV"
+            echo "$KEY_B64" | base64 -d > "$RUNNER_TEMP/reckip-vault-upload.jks"
+            echo "RECKIP_VAULT_KEYSTORE=$RUNNER_TEMP/reckip-vault-upload.jks" >> "$GITHUB_ENV"
             echo "Signing with the private key."
           else
             echo "::warning::Signed with the public test key. Add the ANDROID_KEYSTORE_BASE64 and ANDROID_KEYSTORE_PASSWORD secrets to sign with your private key."
@@ -57,7 +57,7 @@ jobs:
 
       - name: Build APK
         env:
-          RECKIP_KEYSTORE_PASSWORD: ${{ secrets.ANDROID_KEYSTORE_PASSWORD }}
+          RECKIP_VAULT_KEYSTORE_PASSWORD: ${{ secrets.ANDROID_KEYSTORE_PASSWORD }}
         run: |
           # Maven Central sometimes rate-limits shared runners (HTTP 429): retry with a pause.
           for i in 1 2 3; do
@@ -69,7 +69,7 @@ jobs:
       - name: Upload APK
         uses: actions/upload-artifact@v4
         with:
-          name: reckip-apk
+          name: reckip-vault-apk
           path: app/build/app/outputs/flutter-apk/app-release.apk
 
       - name: Publish APK as a release (easy download on your phone)
@@ -77,9 +77,9 @@ jobs:
         env:
           GH_TOKEN: ${{ github.token }}
         run: |
-          cp build/app/outputs/flutter-apk/app-release.apk RecKip.apk
+          cp build/app/outputs/flutter-apk/app-release.apk RecKip-Vault.apk
           TAG="build-${{ github.run_number }}"
-          gh release create "$TAG" RecKip.apk \
-            --title "RecKip test build ${{ github.run_number }}" \
+          gh release create "$TAG" RecKip-Vault.apk \
+            --title "RecKip Vault test build ${{ github.run_number }}" \
             --notes "Android test build. On your phone: open the file, allow 'Install unknown apps' if asked, then Install. Signed with the repo's test key, so each build installs over the last one." \
             --latest

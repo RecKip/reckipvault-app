@@ -36,14 +36,14 @@ jobs:
           flutter build ios --release --no-codesign --build-number=${{ github.run_number }}
           mkdir -p Payload
           cp -R build/ios/iphoneos/Runner.app Payload/
-          zip -qry RecKip-unsigned.ipa Payload
-          ls -la RecKip-unsigned.ipa
+          zip -qry RecKip-Vault-unsigned.ipa Payload
+          ls -la RecKip-Vault-unsigned.ipa
 
       - name: Upload iPhone build
         uses: actions/upload-artifact@v4
         with:
-          name: reckip-ios-unsigned
-          path: app/RecKip-unsigned.ipa
+          name: reckip-vault-ios-unsigned
+          path: app/RecKip-Vault-unsigned.ipa
 
       - name: Publish as a release (for sideloading)
         if: github.ref == 'refs/heads/main'
@@ -51,7 +51,7 @@ jobs:
           GH_TOKEN: ${{ github.token }}
         run: |
           TAG="ios-build-${{ github.run_number }}"
-          gh release create "$TAG" RecKip-unsigned.ipa \
-            --title "RecKip iPhone build ${{ github.run_number }} (unsigned)" \
+          gh release create "$TAG" RecKip-Vault-unsigned.ipa \
+            --title "RecKip Vault iPhone build ${{ github.run_number }} (unsigned)" \
             --notes "Unsigned iPhone app. Install with Sideloadly or AltStore using your Apple ID, or wait for the TestFlight version." \
             --latest=false

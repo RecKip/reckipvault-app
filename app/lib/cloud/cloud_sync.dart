@@ -24,11 +24,11 @@ enum CloudStatus { notConfigured, signedOut, needsPin, needsApproval, needsDrive
 /// Keeps this device and the account's encrypted cloud copy in step.
 ///
 /// Where things live:
-///   Firestore users/{uid} (RecKip's project): only a pointer — gen, snapshot
+///   Firestore users/{uid} (RecKip Vault's project): only a pointer — gen, snapshot
 ///     (Drive file id), driveAccount, updatedAt, device, salt, wrapped, pinLength
-///   The user's own Google Drive, RecKip's hidden app folder:
-///     reckip-sync-{gen}.bin   the encrypted snapshot (records, notes, settings…)
-///     reckip-file-{id}.bin    each encrypted attachment or photo
+///   The user's own Google Drive, RecKip Vault's hidden app folder:
+///     reckip-vault-sync-{gen}.bin   the encrypted snapshot (records, notes, settings…)
+///     reckip-vault-file-{id}.bin    each encrypted attachment or photo
 ///
 ///  - after every local change: merge with the cloud and upload (debounced)
 ///  - every 2 minutes and when the app comes back: download changes from other devices
@@ -92,7 +92,7 @@ class CloudSync extends ChangeNotifier with WidgetsBindingObserver {
   List<ShareInfo> shares = const [];
   String? shareError;
 
-  /// Your RecKip username (people share profiles with you by it).
+  /// Your RecKip Vault username (people share profiles with you by it).
   String? get username => _m('username');
 
   /// Bumped after changes from the cloud are applied here, so screens reload.
@@ -313,7 +313,7 @@ class CloudSync extends ChangeNotifier with WidgetsBindingObserver {
   Future<void> _checkDrive(String email) async {
     final want = driveAccountHint ?? _m('drive_account');
     if (want != null && want.isNotEmpty && want.toLowerCase() != email.toLowerCase()) {
-      throw CloudError('Your RecKip data is in the Google Drive of $want. Connect that Google account.', code: 'drive-account');
+      throw CloudError('Your RecKip Vault data is in the Google Drive of $want. Connect that Google account.', code: 'drive-account');
     }
     await LocalDb.meta.put('drive_account', email);
   }
@@ -787,9 +787,9 @@ class CloudSync extends ChangeNotifier with WidgetsBindingObserver {
       for (final d in fresh) {
         await NotificationService.instance.showNow(
           d.id.hashCode,
-          d.pending ? 'New sign-in waiting for approval' : 'New sign-in to RecKip',
+          d.pending ? 'New sign-in waiting for approval' : 'New sign-in to RecKip Vault',
           d.pending
-              ? '${d.name} wants to open your RecKip. Approve it only if it was you.'
+              ? '${d.name} wants to open your RecKip Vault. Approve it only if it was you.'
               : '${d.name} signed in to your account. If this wasn\'t you, sign it out in Settings.',
           route: '/settings/account',
         );
@@ -950,7 +950,7 @@ class CloudSync extends ChangeNotifier with WidgetsBindingObserver {
 
   // ------------------------------------------------------------ cloud I/O
   static String _fileId(String key) => sha256.convert(utf8.encode(key)).toString().substring(0, 32);
-  static String _fileName(String key) => 'reckip-file-${_fileId(key)}.bin';
+  static String _fileName(String key) => 'reckip-vault-file-${_fileId(key)}.bin';
 
   Map<String, String> get _driveIds => Map<String, String>.from(jsonDecode(_m('drive_ids') ?? '{}') as Map);
   Future<void> _saveDriveIds(Map<String, String> ids) => LocalDb.meta.put('drive_ids', jsonEncode(ids));
@@ -1026,7 +1026,7 @@ class CloudSync extends ChangeNotifier with WidgetsBindingObserver {
     _step('Uploading your records');
     final gen = base64Url.encode(CloudCrypto.randomBytes(6)).replaceAll('=', '');
     final snapshotId = await store.put(
-      'reckip-sync-$gen.bin',
+      'reckip-vault-sync-$gen.bin',
       await CloudCrypto.sealBytes(_key!, utf8.encode(jsonEncode(merged.toJson()))),
     );
     _step('Updating the account');

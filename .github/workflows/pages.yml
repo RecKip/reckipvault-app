@@ -39,7 +39,7 @@ jobs:
           mkdir -p public_site
           cp -R site/. public_site/
           cp -R app/build/web public_site/app
-          # Contact form: use RecKip's Firebase project (from app/lib/cloud/cloud_config.dart)
+          # Contact form: use RecKip Vault's Firebase project (from app/lib/cloud/cloud_config.dart)
           KEY=$(sed -n "s/.*apiKey = '\([^']*\)'.*/\1/p" app/lib/cloud/cloud_config.dart)
           PROJECT=$(sed -n "s/.*projectId = '\([^']*\)'.*/\1/p" app/lib/cloud/cloud_config.dart)
           sed -i "s/__FIREBASE_API_KEY__/${KEY}/; s/__FIREBASE_PROJECT_ID__/${PROJECT}/" public_site/main.js

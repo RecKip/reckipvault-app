@@ -1,7 +1,7 @@
 #!/usr/bin/env python3
-"""Apply RecKip's native settings to the Android / iOS / web folders.
+"""Apply RecKip Vault's native settings to the Android / iOS / web folders.
 
-Run from app/ after `flutter create --platforms=android,ios,web --org app --project-name reckip .`
+Run from app/ after `flutter create --platforms=android,ios,web --org com.reckip --project-name reckip_vault .`
 Safe to run repeatedly: every change checks whether it's already there.
 """
 import glob
@@ -30,10 +30,10 @@ def once(text, marker, transform):
 
 # ---------------------------------------------------------------- Android
 def manifest(t):
-    t = t.replace('android:label="reckip"', 'android:label="RecKip"')
+    t = t.replace('android:label="reckip_vault"', 'android:label="RecKip Vault"')
     # Encrypted data can't be restored without its Keystore key (which Android
     # never backs up), so keep the app's files out of Android backups.
-    t = once(t, "android:allowBackup", lambda s: s.replace('android:label="RecKip"', 'android:label="RecKip"\n        android:allowBackup="false"', 1))
+    t = once(t, "android:allowBackup", lambda s: s.replace('android:label="RecKip Vault"', 'android:label="RecKip Vault"\n        android:allowBackup="false"', 1))
     perms = """    <uses-permission android:name="android.permission.INTERNET"/>
     <uses-permission android:name="android.permission.USE_BIOMETRIC"/>
     <uses-permission android:name="android.permission.CAMERA"/>
@@ -83,7 +83,7 @@ import io.flutter.plugin.common.MethodChannel
 class MainActivity : FlutterFragmentActivity() {{
     override fun configureFlutterEngine(flutterEngine: FlutterEngine) {{
         super.configureFlutterEngine(flutterEngine)
-        MethodChannel(flutterEngine.dartExecutor.binaryMessenger, "reckip/fingerprint").setMethodCallHandler {{ call, result ->
+        MethodChannel(flutterEngine.dartExecutor.binaryMessenger, "reckip_vault/fingerprint").setMethodCallHandler {{ call, result ->
             when (call.method) {{
                 "available" -> result.success(
                     BiometricManager.from(this).canAuthenticate(BIOMETRIC_STRONG) == BiometricManager.BIOMETRIC_SUCCESS
@@ -117,7 +117,7 @@ for kt in glob.glob(str(ROOT / "android/app/src/main/kotlin/**/MainActivity.kt")
     rel = str(pathlib.Path(kt).relative_to(ROOT))
 
     def main_activity(t):
-        if "reckip/fingerprint" in t:
+        if "reckip_vault/fingerprint" in t:
             return t
         pkg = re.search(r"^package\s+([\w.]+)", t, re.M).group(1)
         return MAIN_ACTIVITY.format(pkg=pkg)
@@ -129,8 +129,8 @@ if not gradle.exists():
     sys.exit("prepare_platforms: expected android/app/build.gradle.kts (Kotlin DSL) from a current Flutter")
 
 
-# Store IDs (permanent once uploaded). flutter create makes app.reckip; the
-# Kotlin namespace stays app.reckip so MainActivity's package still matches.
+# Store IDs (permanent once uploaded). flutter create makes com.reckip.reckip_vault;
+# the Kotlin namespace keeps that name so MainActivity's package still matches.
 APP_ID = "com.reckip.vault"
 
 
@@ -141,22 +141,22 @@ def app_gradle(t):
     t = re.sub(r"minSdk\s*=\s*flutter\.minSdkVersion", "minSdk = maxOf(flutter.minSdkVersion, 24)", t)
     signing = """    signingConfigs {
         // Private key: GitHub secrets ANDROID_KEYSTORE_BASE64 + ANDROID_KEYSTORE_PASSWORD
-        // (the workflow writes the file and sets RECKIP_KEYSTORE). Without them the
+        // (the workflow writes the file and sets RECKIP_VAULT_KEYSTORE). Without them the
         // public test key in the repo is used, so local builds still work.
         create("test") {
-            storeFile = file("../../tool/reckip-test.jks")
-            storePassword = "reckip-test"
-            keyAlias = "reckip"
-            keyPassword = "reckip-test"
+            storeFile = file("../../tool/reckip-vault-test.jks")
+            storePassword = "reckip-vault-test"
+            keyAlias = "reckip-vault"
+            keyPassword = "reckip-vault-test"
             storeType = "pkcs12"
         }
         create("upload") {
-            val ks = System.getenv("RECKIP_KEYSTORE")
+            val ks = System.getenv("RECKIP_VAULT_KEYSTORE")
             if (ks != null) {
                 storeFile = file(ks)
-                storePassword = System.getenv("RECKIP_KEYSTORE_PASSWORD")
-                keyAlias = System.getenv("RECKIP_KEY_ALIAS") ?: "reckip"
-                keyPassword = System.getenv("RECKIP_KEYSTORE_PASSWORD")
+                storePassword = System.getenv("RECKIP_VAULT_KEYSTORE_PASSWORD")
+                keyAlias = System.getenv("RECKIP_VAULT_KEY_ALIAS") ?: "reckip"
+                keyPassword = System.getenv("RECKIP_VAULT_KEYSTORE_PASSWORD")
                 storeType = "pkcs12"
             }
         }
@@ -165,7 +165,7 @@ def app_gradle(t):
 """
     t = once(t, 'create("test")', lambda s: re.sub(r"(\n\s*buildTypes\s*\{)", "\n" + signing.rstrip("\n") + r"\1", s, count=1))
     t = t.replace('signingConfig = signingConfigs.getByName("debug")',
-                  'signingConfig = signingConfigs.getByName(if (System.getenv("RECKIP_KEYSTORE") != null) "upload" else "test")')
+                  'signingConfig = signingConfigs.getByName(if (System.getenv("RECKIP_VAULT_KEYSTORE") != null) "upload" else "test")')
     t = once(t, "desugar_jdk_libs",
              lambda s: s.rstrip() + '\n\ndependencies {\n    coreLibraryDesugaring("com.android.tools:desugar_jdk_libs:2.1.4")\n    implementation("androidx.biometric:biometric:1.1.0")\n    implementation("androidx.core:core:1.13.1")\n}\n')
     return t
@@ -178,9 +178,9 @@ edit("android/build.gradle.kts", lambda t: once(t, "plugin_sdk.gradle",
 
 # ---------------------------------------------------------------- iOS
 def plist(t):
-    t = re.sub(r"(<key>CFBundleDisplayName</key>\s*<string>)[^<]*(</string>)", r"\1RecKip\2", t)
+    t = re.sub(r"(<key>CFBundleDisplayName</key>\s*<string>)[^<]*(</string>)", r"\1RecKip Vault\2", t)
     keys = """	<key>NSFaceIDUsageDescription</key>
-	<string>Unlock RecKip with Face ID.</string>
+	<string>Unlock RecKip Vault with Face ID.</string>
 	<key>NSCameraUsageDescription</key>
 	<string>Take photos of your documents.</string>
 	<key>NSPhotoLibraryUsageDescription</key>
@@ -194,7 +194,7 @@ def plist(t):
 edit("ios/Runner/Info.plist", plist)
 
 edit("ios/Runner.xcodeproj/project.pbxproj", lambda t: re.sub(
-    r"PRODUCT_BUNDLE_IDENTIFIER = app\.reckip(\.RunnerTests)?;",
+    r"PRODUCT_BUNDLE_IDENTIFIER = [A-Za-z0-9_.-]+?(\.RunnerTests)?;",
     lambda m: f"PRODUCT_BUNDLE_IDENTIFIER = {APP_ID}{m.group(1) or ''};", t))
 
 # Google sign-in on iPhone needs the iOS client's reversed id as a URL scheme.
@@ -233,14 +233,14 @@ def app_delegate(t):
 edit("ios/Runner/AppDelegate.swift", app_delegate)
 
 # ---------------------------------------------------------------- Web
-edit("web/index.html", lambda t: re.sub(r"<title>[^<]*</title>", "<title>RecKip</title>", t)
-     .replace('content="A new Flutter project."', 'content="RecKip — every record, for everyone you care about."')
-     .replace('content="reckip"', 'content="RecKip"'))
-edit("web/manifest.json", lambda t: t.replace('"name": "reckip"', '"name": "RecKip"')
-     .replace('"short_name": "reckip"', '"short_name": "RecKip"')
+edit("web/index.html", lambda t: re.sub(r"<title>[^<]*</title>", "<title>RecKip Vault</title>", t)
+     .replace('content="A new Flutter project."', 'content="RecKip Vault — every record, for everyone you care about."')
+     .replace('content="reckip_vault"', 'content="RecKip Vault"'))
+edit("web/manifest.json", lambda t: t.replace('"name": "reckip_vault"', '"name": "RecKip Vault"')
+     .replace('"short_name": "reckip_vault"', '"short_name": "RecKip Vault"')
      .replace('"description": "A new Flutter project."', '"description": "Every record, for everyone you care about."'))
 
-# flutter create adds a counter-app test that doesn't apply to RecKip.
+# flutter create adds a counter-app test that doesn't apply to RecKip Vault.
 sample = ROOT / "test/widget_test.dart"
 if sample.exists() and "MyApp" in sample.read_text():
     sample.unlink()

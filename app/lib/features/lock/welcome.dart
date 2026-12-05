@@ -18,9 +18,9 @@ import 'pin_pad.dart';
 
 enum _Step { intro, account, accountPin, backupPassword, name, pin, confirm, approval, drive, bio }
 
-/// First run, the same way as Ledgerly and PassKey Vault:
+/// First run, the same way as RecKip Spend and RecKip Pass:
 ///   Get started → create account (or skip) → your name → create PIN → Google Drive → fingerprint
-///   I already have an account → sign in → your RecKip PIN (data comes back) → Google Drive → fingerprint
+///   I already have an account → sign in → your RecKip Vault PIN (data comes back) → Google Drive → fingerprint
 ///   Restore from a backup file → your name → create PIN
 class Welcome extends StatefulWidget {
   const Welcome({super.key});
@@ -276,7 +276,7 @@ class _WelcomeState extends State<Welcome> {
             const SizedBox(height: 28),
             const AppLogo(),
             const SizedBox(height: 28),
-            Text('RecKip', style: t.headlineLarge),
+            Text('RecKip Vault', style: t.headlineLarge),
             const SizedBox(height: 8),
             Text('Every record, for everyone you care about.', textAlign: TextAlign.center, style: TextStyle(color: c.muted, fontSize: 15.5)),
             const SizedBox(height: 28),
@@ -355,7 +355,7 @@ class _WelcomeState extends State<Welcome> {
               const SizedBox(height: 14),
               TextButton(
                 onPressed: _busy ? null : () => setState(() => _create = !_create),
-                child: Text(_create ? 'Already have an account? Sign in' : 'New to RecKip? Create an account'),
+                child: Text(_create ? 'Already have an account? Sign in' : 'New to RecKip Vault? Create an account'),
               ),
             ]),
           ),
@@ -378,10 +378,10 @@ class _WelcomeState extends State<Welcome> {
             const SizedBox(height: 8),
             const IconTile(icon: Icons.key_rounded, size: 56),
             const SizedBox(height: 16),
-            Text('Enter your RecKip PIN', style: t.headlineMedium, textAlign: TextAlign.center),
+            Text('Enter your RecKip Vault PIN', style: t.headlineMedium, textAlign: TextAlign.center),
             const SizedBox(height: 8),
             Text(
-              '${cloud.user?.email ?? 'This account'} already has RecKip data. Enter the PIN you use on your other device to open it here. '
+              '${cloud.user?.email ?? 'This account'} already has RecKip Vault data. Enter the PIN you use on your other device to open it here. '
               'It becomes this device\'s PIN too.',
               textAlign: TextAlign.center,
               style: TextStyle(color: c.muted, height: 1.45),
@@ -460,8 +460,8 @@ class _WelcomeState extends State<Welcome> {
               confirming
                   ? 'Just to be sure.'
                   : (cloud.user != null
-                      ? "You'll use it to open RecKip on every device. It also encrypts your data before it leaves the phone."
-                      : "You'll use it every time you open RecKip."),
+                      ? "You'll use it to open RecKip Vault on every device. It also encrypts your data before it leaves the phone."
+                      : "You'll use it every time you open RecKip Vault."),
               textAlign: TextAlign.center,
               style: TextStyle(color: c.muted, height: 1.45),
             ),
@@ -523,8 +523,8 @@ class _WelcomeState extends State<Welcome> {
             Text('Connect Google Drive', style: t.headlineMedium, textAlign: TextAlign.center),
             const SizedBox(height: 10),
             Text(
-              'RecKip keeps your records and files in a private RecKip folder in your own Google Drive, encrypted with your PIN. '
-              'Only RecKip can see that folder.',
+              'RecKip Vault keeps your records and files in a private RecKip Vault folder in your own Google Drive, encrypted with your PIN. '
+              'Only RecKip Vault can see that folder.',
               textAlign: TextAlign.center,
               style: TextStyle(color: c.muted, height: 1.5),
             ),
@@ -558,13 +558,13 @@ class _WelcomeState extends State<Welcome> {
             const SizedBox(height: 28),
             Text('Unlock with $biometricName?', style: t.headlineMedium, textAlign: TextAlign.center),
             const SizedBox(height: 10),
-            Text('Open RecKip with $biometricName instead of typing your PIN every time. You can change this in Settings.',
+            Text('Open RecKip Vault with $biometricName instead of typing your PIN every time. You can change this in Settings.',
                 textAlign: TextAlign.center, style: TextStyle(color: c.muted, height: 1.5)),
           ]),
           actions: [
             FilledButton(
               onPressed: () async {
-                if (await biometricUnlock('Turn on $biometricName for RecKip')) await Settings.instance.setBiometric(true);
+                if (await biometricUnlock('Turn on $biometricName for RecKip Vault')) await Settings.instance.setBiometric(true);
                 await _finish();
               },
               child: Text('Use $biometricName'),

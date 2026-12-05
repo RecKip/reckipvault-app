@@ -1,7 +1,7 @@
 import 'dart:typed_data';
 
-import 'package:reckip/cloud/drive_api.dart';
-import 'package:reckip/cloud/firebase_rest.dart';
+import 'package:reckip_vault/cloud/drive_api.dart';
+import 'package:reckip_vault/cloud/firebase_rest.dart';
 
 /// In-memory stand-in for Firebase, shared by the two "devices".
 class FakeCloud implements CloudApi {
@@ -86,7 +86,7 @@ class FakeDrive implements BlobStore {
 
   @override
   Future<String> put(String name, Uint8List bytes) async {
-    if (failFilePuts && name.startsWith('reckip-file-')) throw CloudError("Can't reach Google Drive.", code: 'offline');
+    if (failFilePuts && name.startsWith('reckip-vault-file-')) throw CloudError("Can't reach Google Drive.", code: 'offline');
     final id = 'd${++_n}';
     files[id] = (name, Uint8List.fromList(bytes));
     return id;

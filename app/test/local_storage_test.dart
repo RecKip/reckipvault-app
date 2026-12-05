@@ -4,18 +4,18 @@ import 'dart:typed_data';
 
 import 'package:flutter_test/flutter_test.dart';
 import 'package:hive_ce/hive.dart';
-import 'package:reckip/cloud/cloud_crypto.dart';
-import 'package:reckip/data/backup.dart';
-import 'package:reckip/data/local_db.dart';
-import 'package:reckip/data/profile_share.dart';
-import 'package:reckip/data/repositories.dart';
-import 'package:reckip/models/models.dart';
+import 'package:reckip_vault/cloud/cloud_crypto.dart';
+import 'package:reckip_vault/data/backup.dart';
+import 'package:reckip_vault/data/local_db.dart';
+import 'package:reckip_vault/data/profile_share.dart';
+import 'package:reckip_vault/data/repositories.dart';
+import 'package:reckip_vault/models/models.dart';
 
 void main() {
   late Directory dir;
 
   setUp(() async {
-    dir = await Directory.systemTemp.createTemp('reckip_test');
+    dir = await Directory.systemTemp.createTemp('reckip_vault_test');
     await LocalDb.openAt(dir.path);
   });
 
@@ -182,6 +182,26 @@ void main() {
     final plain = await Backup.export();
     expect(Backup.isLocked(plain), isFalse);
     expect((await Backup.open(plain))['format'], Backup.format);
+  });
+
+  test('backups and share files made before the rename to RecKip Vault still open', () async {
+    final p = await ProfilesRepository().create(Profile.editable(fullName: 'Sam Morgan'));
+    Uint8List relabel(Uint8List b, String from, String to) =>
+        Uint8List.fromList(utf8.encode(utf8.decode(b).replaceFirst('"format":"$from"', '"format":"$to"')));
+
+    final plain = await Backup.export();
+    expect(utf8.decode(plain), contains('"format":"reckip-vault-backup"'));
+    final old = relabel(plain, 'reckip-vault-backup', 'reckip-backup');
+    expect(Backup.summarize(Backup.read(old)).people, greaterThanOrEqualTo(1));
+
+    final locked = await Backup.export(password: 'correct horse');
+    final oldLocked = relabel(locked, 'reckip-vault-backup-locked', 'reckip-backup-locked');
+    expect(Backup.isLocked(oldLocked), isTrue);
+    expect(Backup.summarize(await Backup.open(oldLocked, password: 'correct horse')).people, greaterThanOrEqualTo(1));
+
+    final share = await ProfileShare.export(p.id, ShareOptions(recordIds: <String>{}), sharedBy: 'Sam');
+    final oldShare = relabel(share, 'reckip-vault-share', 'reckip-share');
+    expect((await ProfileShare.read(oldShare))['format'], 'reckip-share');
   });
 
   test('PIN keys: Argon2id now, older PBKDF2 keys still open', () async {

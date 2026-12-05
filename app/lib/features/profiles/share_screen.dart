@@ -47,9 +47,9 @@ class _ShareProfileScreenState extends ConsumerState<ShareProfileScreen> {
     setState(() => _busy = true);
     try {
       o.password = _password.text;
-      final bytes = await ProfileShare.export(p.id, o, sharedBy: Settings.instance.userName.isEmpty ? 'A RecKip user' : Settings.instance.userName);
+      final bytes = await ProfileShare.export(p.id, o, sharedBy: Settings.instance.userName.isEmpty ? 'A RecKip Vault user' : Settings.instance.userName);
       final safe = p.fullName.replaceAll(RegExp(r'[^A-Za-z0-9]+'), '-');
-      await shareFile(bytes, '$safe.reckip', 'application/octet-stream', origin: origin);
+      await shareFile(bytes, '$safe.reckipvault', 'application/octet-stream', origin: origin);
     } catch (e) {
       if (mounted) showError(context, e);
     } finally {
@@ -84,15 +84,15 @@ class _ShareProfileScreenState extends ConsumerState<ShareProfileScreen> {
             Expanded(
               child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
                 Text(p.fullName, style: Theme.of(context).textTheme.titleLarge),
-                Text('Share live with another RecKip user, or send a one-time file.',
+                Text('Share live with another RecKip Vault user, or send a one-time file.',
                     style: TextStyle(color: c.muted, fontSize: 13)),
               ]),
             ),
           ]),
-          const SectionLabel('Share with a RecKip user'),
+          const SectionLabel('Share with a RecKip Vault user'),
           LiveShareSection(profileId: p.id),
           const SectionLabel('Or send a one-time file'),
-          Text('Makes a file you can send on WhatsApp, email or AirDrop. They import it into their RecKip; it doesn\'t update later.',
+          Text('Makes a file you can send on WhatsApp, email or AirDrop. They import it into their RecKip Vault; it doesn\'t update later.',
               style: TextStyle(color: c.muted, fontSize: 13)),
           const SectionLabel('What to include in the file'),
           Group(children: [
@@ -174,7 +174,7 @@ class _ShareProfileScreenState extends ConsumerState<ShareProfileScreen> {
   }
 }
 
-/// Picks a .reckip file, asks for its password if it has one, shows what's
+/// Picks a .reckipvault file, asks for its password if it has one, shows what's
 /// inside and imports it. Returns the new profile id.
 Future<String?> importSharedProfile(BuildContext context, WidgetRef ref) async {
   final res = await FilePicker.platform.pickFiles(type: FileType.any, withData: true);

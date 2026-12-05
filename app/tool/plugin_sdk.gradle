@@ -1,4 +1,4 @@
-// RecKip: some Flutter plugins pin an older compileSdk, but newer AndroidX
+// RecKip Vault: some Flutter plugins pin an older compileSdk, but newer AndroidX
 // libraries require 36+. Compile every plugin library against at least 36.
 // (compileSdk only affects which APIs the code is built against; it doesn't
 // change minSdk or targetSdk.)

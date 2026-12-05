@@ -18,7 +18,7 @@ String _role(ShareInfo s) => s.claimed
             ? 'Can edit'
             : (s.hideSensitive ? 'View only, no sensitive details' : 'View only');
 
-/// "Share with a RecKip user" on the Share profile screen: add people by
+/// "Share with a RecKip Vault user" on the Share profile screen: add people by
 /// username, change what they can do, or stop sharing.
 class LiveShareSection extends StatefulWidget {
   const LiveShareSection({super.key, required this.profileId});
@@ -86,7 +86,7 @@ class _LiveShareSectionState extends State<LiveShareSection> {
         if (!cloud.connected) {
           return NoticeBanner(
             icon: Icons.sync_lock_rounded,
-            title: 'Share with other RecKip users',
+            title: 'Share with other RecKip Vault users',
             subtitle: 'Sign in under Settings → Account and sync, then share by username. They always see your latest changes.',
             tone: Tone.accent,
             onTap: () => context.push('/settings/account'),
@@ -112,7 +112,7 @@ class _LiveShareSectionState extends State<LiveShareSection> {
                 autocorrect: false,
                 textInputAction: TextInputAction.done,
                 onSubmitted: (_) => _busy ? null : _share(),
-                decoration: const InputDecoration(labelText: 'Their RecKip username', prefixText: '@'),
+                decoration: const InputDecoration(labelText: 'Their RecKip Vault username', prefixText: '@'),
               ),
               const SizedBox(height: 12),
               SegmentedButton<bool>(
@@ -133,7 +133,7 @@ class _LiveShareSectionState extends State<LiveShareSection> {
                   value: _theirs,
                   onChanged: (v) => setState(() => _theirs = v),
                   title: const Text('This is their own profile'),
-                  subtitle: const Text('They can claim it in their RecKip as their profile, instead of starting again'),
+                  subtitle: const Text('They can claim it in their RecKip Vault as their profile, instead of starting again'),
                 ),
               if (!_canEdit)
                 SwitchListTile(
@@ -287,7 +287,7 @@ class _SharingScreenState extends ConsumerState<SharingScreen> {
               NoticeBanner(
                 icon: Icons.sync_lock_rounded,
                 title: 'Sign in to share live',
-                subtitle: 'Share profiles with other RecKip users by username; they always see your latest changes.',
+                subtitle: 'Share profiles with other RecKip Vault users by username; they always see your latest changes.',
                 tone: Tone.accent,
                 onTap: () => context.push('/settings/account'),
               ),
@@ -373,7 +373,7 @@ class _SharingScreenState extends ConsumerState<SharingScreen> {
                         onPressed: () async {
                           final ok = await confirm(context,
                               title: 'Remove "${s.title ?? 'this profile'}"?',
-                              message: 'It disappears from your RecKip. @${s.ownerName} can share it again later.',
+                              message: 'It disappears from your RecKip Vault. @${s.ownerName} can share it again later.',
                               action: 'Remove');
                           if (ok) await _act(() => cloud.leaveShare(s), 'Removed');
                         },

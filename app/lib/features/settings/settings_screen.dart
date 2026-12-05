@@ -46,7 +46,7 @@ class _SettingsScreenState extends ConsumerState<SettingsScreen> {
       };
 
   Future<void> _pickAutoLock(Settings s) async {
-    final v = await _choose<int>('Lock RecKip when it\'s in the background', [0, 60, 300, 900], s.autoLockSeconds, _lockLabel);
+    final v = await _choose<int>('Lock RecKip Vault when it\'s in the background', [0, 60, 300, 900], s.autoLockSeconds, _lockLabel);
     if (v != null) await s.setAutoLockSeconds(v);
   }
 
@@ -200,7 +200,7 @@ class _SettingsScreenState extends ConsumerState<SettingsScreen> {
                 trailing: Switch(
                   value: s.biometricEnabled,
                   onChanged: (on) async {
-                    if (on && !await biometricUnlock('Turn on $biometricName for RecKip')) return;
+                    if (on && !await biometricUnlock('Turn on $biometricName for RecKip Vault')) return;
                     await s.setBiometric(on);
                   },
                 ),
@@ -315,7 +315,7 @@ class _SettingsScreenState extends ConsumerState<SettingsScreen> {
           Group(children: [
             AppRow(
               leading: const IconTile(icon: Icons.ios_share_rounded, size: 34, color: Color(0xFF534AB7)),
-              title: 'Share RecKip',
+              title: 'Share RecKip Vault',
               subtitle: 'Invite someone to install it: QR code or link',
               chevron: true,
               onTap: () => context.push('/share-app'),
@@ -329,7 +329,7 @@ class _SettingsScreenState extends ConsumerState<SettingsScreen> {
             ),
             AppRow(
               leading: const IconTile(icon: Icons.info_rounded, size: 34),
-              title: 'RecKip $appVersion',
+              title: 'RecKip Vault $appVersion',
               subtitle: 'Records are on this ${kIsWeb ? 'browser' : 'device'}; with an account, also encrypted in your own Google Drive.',
             ),
           ]),

@@ -41,7 +41,7 @@ class ProfilesScreen extends ConsumerWidget {
               AppRow(
                 leading: const IconTile(icon: Icons.move_to_inbox_rounded, size: 38),
                 title: 'Import a shared profile',
-                subtitle: 'Open a .reckip file someone sent you',
+                subtitle: 'Open a .reckipvault file someone sent you',
                 chevron: true,
                 onTap: () => Navigator.pop(c, 'import'),
               ),

@@ -12,7 +12,7 @@ import '../../data/providers.dart';
 import '../../widgets/common.dart';
 import '../../widgets/ui.dart';
 
-/// RecKip keeps everything on this device, so backups are how data moves to
+/// RecKip Vault keeps everything on this device, so backups are how data moves to
 /// a new phone or browser, and how it survives losing this one.
 class BackupScreen extends ConsumerStatefulWidget {
   const BackupScreen({super.key});
@@ -116,7 +116,7 @@ class _BackupScreenState extends ConsumerState<BackupScreen> {
     setState(() => _busy = true);
     try {
       final bytes = await Backup.export(password: password);
-      final name = 'RecKip-backup-${DateFormat('yyyy-MM-dd').format(DateTime.now())}.json';
+      final name = 'RecKip-Vault-backup-${DateFormat('yyyy-MM-dd').format(DateTime.now())}.json';
       if (share) {
         await shareFile(bytes, name, 'application/json', origin: origin);
       } else if (!await downloadFile(bytes, name, 'application/json')) {
@@ -239,7 +239,7 @@ class _BackupScreenState extends ConsumerState<BackupScreen> {
                 kIsWeb
                     ? 'Your data lives only in this browser. Clearing site data, or using a private window, removes it. '
                         'Make a backup regularly and keep the file somewhere safe.'
-                    : 'Your data lives only on this phone. If you lose it or uninstall RecKip, it\'s gone. '
+                    : 'Your data lives only on this phone. If you lose it or uninstall RecKip Vault, it\'s gone. '
                         'Make a backup regularly and keep the file somewhere safe, like Google Drive or iCloud.',
                 style: TextStyle(color: theme.colorScheme.onSurfaceVariant),
               ),

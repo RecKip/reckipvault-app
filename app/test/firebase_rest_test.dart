@@ -3,7 +3,7 @@ import 'dart:convert';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:http/http.dart' as http;
 import 'package:http/testing.dart';
-import 'package:reckip/cloud/firebase_rest.dart';
+import 'package:reckip_vault/cloud/firebase_rest.dart';
 
 /// Firestore's real replies, so the app reads them the right way.
 void main() {

@@ -7,8 +7,14 @@ import 'local_db.dart';
 /// A backup is one JSON file: every row plus every attached file (base64).
 /// Restoring merges by id, so restoring the same backup twice is harmless.
 class Backup {
-  static const format = 'reckip-backup';
-  static const lockedFormat = 'reckip-backup-locked';
+  static const format = 'reckip-vault-backup';
+  static const lockedFormat = 'reckip-vault-backup-locked';
+
+  /// Backups made before the app was renamed RecKip Vault still restore.
+  static const _legacyFormat = 'reckip-backup';
+  static const _legacyLockedFormat = 'reckip-backup-locked';
+  static bool _isPlain(Object? f) => f == format || f == _legacyFormat;
+  static bool _isLocked(Object? f) => f == lockedFormat || f == _legacyLockedFormat;
   static const version = 1;
 
   /// A backup file. With a [password] it's encrypted (Argon2id + AES-256-GCM).
@@ -23,7 +29,7 @@ class Backup {
   static bool isLocked(Uint8List bytes) {
     try {
       final d = jsonDecode(utf8.decode(bytes));
-      return d is Map && d['format'] == lockedFormat;
+      return d is Map && _isLocked(d['format']);
     } catch (_) {
       return false;
     }
@@ -84,13 +90,13 @@ class Backup {
     try {
       doc = jsonDecode(utf8.decode(bytes));
     } catch (_) {
-      throw const FormatException('That file isn\'t a RecKip backup.');
+      throw const FormatException('That file isn\'t a RecKip Vault backup.');
     }
-    if (doc is! Map || doc['format'] != format) {
-      throw const FormatException('That file isn\'t a RecKip backup.');
+    if (doc is! Map || !_isPlain(doc['format'])) {
+      throw const FormatException('That file isn\'t a RecKip Vault backup.');
     }
     if ((doc['version'] as num? ?? 0) > version) {
-      throw const FormatException('This backup was made by a newer RecKip. Update the app first.');
+      throw const FormatException('This backup was made by a newer RecKip Vault. Update the app first.');
     }
     return Map<String, dynamic>.from(doc);
   }

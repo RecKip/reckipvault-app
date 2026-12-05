@@ -19,11 +19,13 @@ class DriveFile {
   final int size;
 }
 
-/// Encrypted backups in the hidden RecKip folder of your Google Drive.
+/// Encrypted backups in the hidden RecKip Vault folder of your Google Drive.
 /// Each file holds the backup encrypted with your account's key, plus that
 /// key wrapped with your PIN, so it can be restored on any device.
 class DriveBackups {
-  static const prefix = 'reckip-backup-';
+  static const prefix = 'reckip-vault-backup-';
+  static const format = 'reckip-vault-drive-backup';
+  static const _legacyFormat = 'reckip-drive-backup';
   static const keep = 10;
 
   static Future<http.Response> _call(String method, String path, {Map<String, String>? headers, List<int>? body}) =>
@@ -47,7 +49,7 @@ class DriveBackups {
     final (key, salt, wrapped) = k;
     final plain = await Backup.export();
     final body = utf8.encode(jsonEncode({
-      'format': 'reckip-drive-backup',
+      'format': format,
       'v': 1,
       'salt': salt,
       'wrapped': wrapped,
@@ -56,7 +58,7 @@ class DriveBackups {
     }));
     final stamp = DateTime.now().toIso8601String().substring(0, 16).replaceAll(':', '').replaceAll('T', '-');
     final meta = jsonEncode({'name': '$prefix$stamp.json', 'parents': ['appDataFolder'], 'mimeType': 'application/json'});
-    const boundary = 'reckip-boundary-7a1f';
+    const boundary = 'reckip-vault-boundary-7a1f';
     final multipart = <int>[
       ...utf8.encode('--$boundary\r\nContent-Type: application/json; charset=UTF-8\r\n\r\n$meta\r\n--$boundary\r\nContent-Type: application/json\r\n\r\n'),
       ...body,
@@ -81,7 +83,7 @@ class DriveBackups {
   static Future<Map<String, dynamic>> download(String id, {String? pin}) async {
     final r = await _call('GET', '/drive/v3/files/$id?alt=media');
     final doc = Map<String, dynamic>.from(jsonDecode(utf8.decode(r.bodyBytes)) as Map);
-    if (doc['format'] != 'reckip-drive-backup') throw CloudError('This is not a RecKip backup.');
+    if (doc['format'] != format && doc['format'] != _legacyFormat) throw CloudError('This is not a RecKip Vault backup.');
     Uint8List? plain;
     final k = CloudSync.instance.backupKey;
     if (k != null) {

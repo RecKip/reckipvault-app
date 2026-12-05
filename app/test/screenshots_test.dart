@@ -11,14 +11,14 @@ import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:go_router/go_router.dart';
-import 'package:reckip/cloud/cloud_sync.dart';
-import 'package:reckip/core/router.dart';
-import 'package:reckip/core/settings.dart';
-import 'package:reckip/core/theme.dart';
-import 'package:reckip/data/local_db.dart';
-import 'package:reckip/data/repositories.dart';
-import 'package:reckip/features/lock/lock_gate.dart';
-import 'package:reckip/models/models.dart';
+import 'package:reckip_vault/cloud/cloud_sync.dart';
+import 'package:reckip_vault/core/router.dart';
+import 'package:reckip_vault/core/settings.dart';
+import 'package:reckip_vault/core/theme.dart';
+import 'package:reckip_vault/data/local_db.dart';
+import 'package:reckip_vault/data/repositories.dart';
+import 'package:reckip_vault/features/lock/lock_gate.dart';
+import 'package:reckip_vault/models/models.dart';
 
 Future<void> _loadFont(String family, List<String> paths) async {
   final loader = FontLoader(family);
@@ -40,7 +40,7 @@ late String profileId;
 late String groupId;
 
 Future<void> _seed() async {
-  final dir = await Directory.systemTemp.createTemp('reckip_shots');
+  final dir = await Directory.systemTemp.createTemp('reckip_vault_shots');
   await LocalDb.openAt(dir.path);
   await Settings.instance.setUser(name: 'Alex Morgan', email: 'alex@example.com');
   final people = ProfilesRepository();
