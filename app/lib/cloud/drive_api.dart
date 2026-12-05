@@ -52,7 +52,7 @@ class DriveApi {
     try {
       r = await http.Response.fromStream(await req.send().timeout(limit)).timeout(limit);
     } on TimeoutException {
-      throw CloudError('Google Drive is not responding. RecKip will try again shortly.', code: 'offline');
+      throw CloudError('Google Drive is not responding. RecKip Vault will try again shortly.', code: 'offline');
     } catch (_) {
       throw CloudError("Can't reach Google Drive. Check your internet connection.", code: 'offline');
     }
@@ -70,7 +70,7 @@ class DriveApi {
         reason = '${((jsonDecode(b) as Map)['error'] as Map)['message']}';
       } catch (_) {}
       if (b.contains('accessNotConfigured') || b.contains('SERVICE_DISABLED') || b.contains('has not been used in project')) {
-        throw CloudError('Google Drive is not turned on for RecKip yet. Please try again in a few minutes.', code: 'drive-disabled');
+        throw CloudError('Google Drive is not turned on for RecKip Vault yet. Please try again in a few minutes.', code: 'drive-disabled');
       }
       if (b.contains('storageQuotaExceeded')) throw CloudError('Your Google Drive is full.', code: 'drive-full');
       // The token is missing the Drive permission (e.g. cached from before it was allowed).
@@ -79,7 +79,7 @@ class DriveApi {
         _token = null;
         await GoogleAuth.clearCache();
         if (!retried) return call(method, url, headers: headers, body: body, interactive: interactive, retried: true);
-        throw CloudError('Allow RecKip to use its Google Drive folder to keep syncing.', code: 'drive-reconnect');
+        throw CloudError('Allow RecKip Vault to use its Google Drive folder to keep syncing.', code: 'drive-reconnect');
       }
       throw CloudError(reason.isEmpty ? 'Google Drive error (${r.statusCode}).' : 'Google Drive: $reason');
     }
@@ -90,7 +90,7 @@ class DriveApi {
   static Future<String> upload(String name, List<int> bytes, {String mime = 'application/octet-stream', bool interactive = false}) async {
     final meta = jsonEncode({'name': name, 'parents': ['appDataFolder'], 'mimeType': mime});
     if (bytes.length <= 4 * 1024 * 1024) {
-      const boundary = 'reckip-boundary-7a1f';
+      const boundary = 'reckip-vault-boundary-7a1f';
       final body = <int>[
         ...utf8.encode('--$boundary\r\nContent-Type: application/json; charset=UTF-8\r\n\r\n$meta\r\n--$boundary\r\nContent-Type: $mime\r\n\r\n'),
         ...bytes,

@@ -88,10 +88,10 @@ class _Intro extends StatelessWidget {
     return Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
       const IconTile(icon: Icons.sync_lock_rounded, size: 52),
       const SizedBox(height: 14),
-      Text('Keep RecKip on all your devices', style: Theme.of(context).textTheme.titleLarge),
+      Text('Keep RecKip Vault on all your devices', style: Theme.of(context).textTheme.titleLarge),
       point(Icons.devices_rounded, 'Your records, files, notes and cards on your phone, tablet and the web app.'),
       point(Icons.lock_rounded, 'Encrypted with your PIN before it leaves this device. Nobody else can read it, not even us.'),
-      point(Icons.add_to_drive_rounded, 'Stored in your own Google Drive, in a private RecKip folder. You keep your data.'),
+      point(Icons.add_to_drive_rounded, 'Stored in your own Google Drive, in a private RecKip Vault folder. You keep your data.'),
     ]);
   }
 }
@@ -277,7 +277,7 @@ class _PinStepState extends State<_PinStep> {
           _attempt++;
           _error = CloudSync.instance.remoteExists
               ? "That isn't this account's PIN. Use the PIN from your other device."
-              : "That isn't your RecKip PIN.";
+              : "That isn't your RecKip Vault PIN.";
         });
       }
     } on CloudError catch (e) {
@@ -300,11 +300,11 @@ class _PinStepState extends State<_PinStep> {
             const SizedBox(height: 8),
             const IconTile(icon: Icons.key_rounded, size: 56),
             const SizedBox(height: 16),
-            Text(existing ? 'Enter your RecKip PIN' : 'Turn on sync', style: Theme.of(context).textTheme.titleLarge),
+            Text(existing ? 'Enter your RecKip Vault PIN' : 'Turn on sync', style: Theme.of(context).textTheme.titleLarge),
             const SizedBox(height: 8),
             Text(
               existing
-                  ? '${cloud.user?.email ?? 'This account'} already has RecKip data. Enter the PIN you use on your other device. '
+                  ? '${cloud.user?.email ?? 'This account'} already has RecKip Vault data. Enter the PIN you use on your other device. '
                       'It becomes this device\'s PIN too, and both sets of records are combined.'
                   : 'Enter your PIN. Your data is encrypted with it before it leaves this device.',
               textAlign: TextAlign.center,
@@ -374,8 +374,8 @@ class _DriveStepState extends State<_DriveStep> {
             Text(again ? 'Reconnect Google Drive' : 'Connect Google Drive', style: Theme.of(context).textTheme.titleLarge),
             const SizedBox(height: 8),
             Text(
-              'RecKip keeps your records, notes and files in a private RecKip folder in your own Google Drive, '
-              'encrypted with your PIN. Only RecKip can see that folder, and only your devices can open what\'s in it.',
+              'RecKip Vault keeps your records, notes and files in a private RecKip Vault folder in your own Google Drive, '
+              'encrypted with your PIN. Only RecKip Vault can see that folder, and only your devices can open what\'s in it.',
               textAlign: TextAlign.center,
               style: TextStyle(color: c.muted, height: 1.45),
             ),
@@ -497,7 +497,7 @@ class _ConnectedState extends ConsumerState<_Connected> {
       final pin = await askPin(
         context,
         title: 'Enter your new PIN',
-        message: 'Your RecKip PIN was changed on another device. Enter it so this device uses the same PIN.',
+        message: 'Your RecKip Vault PIN was changed on another device. Enter it so this device uses the same PIN.',
         length: CloudSync.instance.remotePinLength,
         error: error,
       );
@@ -515,7 +515,7 @@ class _ConnectedState extends ConsumerState<_Connected> {
       context: context,
       builder: (c) => AlertDialog(
         title: Text('Approve ${d.name}?'),
-        content: const Text('It will be able to open your RecKip records. If you didn\'t just sign in on it, decline, '
+        content: const Text('It will be able to open your RecKip Vault records. If you didn\'t just sign in on it, decline, '
             'then change your password.'),
         actions: [
           TextButton(onPressed: () => Navigator.pop(c), child: const Text('Later')),
@@ -600,7 +600,7 @@ class _ConnectedState extends ConsumerState<_Connected> {
   Future<void> _deleteAccount() async {
     final ok = await confirm(
       context,
-      title: 'Delete your RecKip account?',
+      title: 'Delete your RecKip Vault account?',
       message: 'Deletes your sign-in, your username, everything you share with others and your synced copy in Google Drive. '
           'Your records stay on this device. This can\'t be undone.',
       action: 'Delete account',
@@ -661,7 +661,7 @@ class _ConnectedState extends ConsumerState<_Connected> {
         AppRow(
           leading: const IconTile(icon: Icons.add_to_drive_rounded, size: 34),
           title: 'Stored in Google Drive',
-          subtitle: '${cloud.driveAccount ?? ''}  ·  private RecKip folder, encrypted',
+          subtitle: '${cloud.driveAccount ?? ''}  ·  private RecKip Vault folder, encrypted',
         ),
         AppRow(
           leading: const IconTile(icon: Icons.alternate_email_rounded, size: 34),
@@ -793,7 +793,7 @@ class _ConnectedState extends ConsumerState<_Connected> {
         AppRow(
           leading: const IconTile(icon: Icons.add_to_drive_rounded, size: 34),
           title: 'Back up now',
-          subtitle: 'Encrypted, in RecKip\'s private folder in your Google Drive. The newest 10 are kept.',
+          subtitle: 'Encrypted, in RecKip Vault\'s private folder in your Google Drive. The newest 10 are kept.',
           trailing: _driveBusy ? const SizedBox(width: 22, height: 22, child: CircularProgressIndicator(strokeWidth: 2.4)) : null,
           onTap: _driveBusy ? null : _backUp,
         ),

@@ -1,6 +1,6 @@
 import 'package:flutter_test/flutter_test.dart';
-import 'package:reckip/features/records/record_order.dart';
-import 'package:reckip/models/models.dart';
+import 'package:reckip_vault/features/records/record_order.dart';
+import 'package:reckip_vault/models/models.dart';
 
 VaultRecord rec(String id, {String? date, int? order, DateTime? expiry}) => VaultRecord(
       id: id,

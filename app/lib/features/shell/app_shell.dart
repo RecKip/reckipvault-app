@@ -82,7 +82,7 @@ class _AppShellState extends ConsumerState<AppShell> {
                     ),
                   ),
                   const SizedBox(width: 10),
-                  Text('RecKip', style: TextStyle(fontFamily: headingFont, fontSize: 20, fontWeight: FontWeight.w700, color: c.ink)),
+                  Text('RecKip Vault', style: TextStyle(fontFamily: headingFont, fontSize: 20, fontWeight: FontWeight.w700, color: c.ink)),
                 ]),
               ),
               FilledButton.icon(
@@ -104,7 +104,7 @@ class _AppShellState extends ConsumerState<AppShell> {
               Divider(color: c.line, height: 20),
               _SideItem(
                 icon: const Icon(Icons.ios_share_rounded),
-                label: 'Share RecKip',
+                label: 'Share RecKip Vault',
                 selected: false,
                 onTap: () => context.push('/share-app'),
               ),

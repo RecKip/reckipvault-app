@@ -4,13 +4,13 @@ import 'dart:typed_data';
 
 import 'package:flutter_test/flutter_test.dart';
 import 'package:hive_ce/hive.dart';
-import 'package:reckip/cloud/cloud_sync.dart';
-import 'package:reckip/cloud/firebase_rest.dart';
-import 'package:reckip/cloud/share_sync.dart';
-import 'package:reckip/core/settings.dart';
-import 'package:reckip/data/local_db.dart';
-import 'package:reckip/data/repositories.dart';
-import 'package:reckip/models/models.dart';
+import 'package:reckip_vault/cloud/cloud_sync.dart';
+import 'package:reckip_vault/cloud/firebase_rest.dart';
+import 'package:reckip_vault/cloud/share_sync.dart';
+import 'package:reckip_vault/core/settings.dart';
+import 'package:reckip_vault/data/local_db.dart';
+import 'package:reckip_vault/data/repositories.dart';
+import 'package:reckip_vault/models/models.dart';
 
 import 'cloud_fakes.dart';
 
@@ -53,8 +53,8 @@ void main() {
   }
 
   setUpAll(() async {
-    a = await Directory.systemTemp.createTemp('reckip_share_a');
-    b = await Directory.systemTemp.createTemp('reckip_share_b');
+    a = await Directory.systemTemp.createTemp('reckip_vault_share_a');
+    b = await Directory.systemTemp.createTemp('reckip_vault_share_b');
     cloud
       ..api = fake
       ..store = drive

@@ -2,7 +2,7 @@ import 'package:flutter/material.dart';
 
 import '../core/theme.dart';
 
-/// Shared building blocks in the PassKey Vault / Ledgerly style.
+/// Shared building blocks in the RecKip Pass / RecKip Spend style.
 
 /// Big page title used at the top of tab screens (no app bar).
 class PageHeader extends StatelessWidget {
@@ -348,7 +348,7 @@ class FieldGrid extends StatelessWidget {
       });
 }
 
-/// RecKip mark with soft accent rings (lock and welcome screens).
+/// RecKip Vault mark with soft accent rings (lock and welcome screens).
 class AppLogo extends StatelessWidget {
   const AppLogo({super.key, this.size = 96});
   final double size;

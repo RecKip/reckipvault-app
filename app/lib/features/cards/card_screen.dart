@@ -155,7 +155,7 @@ class _CardScreenState extends ConsumerState<CardScreen> {
                 const SizedBox(height: 16),
                 Text(
                   'Anyone can scan the QR code with their phone camera to save you as a contact. '
-                  'Apple Wallet and Google Wallet passes come with the online version of RecKip.',
+                  'Apple Wallet and Google Wallet passes come with the online version of RecKip Vault.',
                   style: TextStyle(color: Theme.of(context).colorScheme.onSurfaceVariant, fontSize: 13),
                 ),
               ]);

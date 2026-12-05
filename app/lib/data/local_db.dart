@@ -11,7 +11,7 @@ import 'package:path_provider/path_provider.dart';
 
 import 'seed_categories.dart';
 
-/// Everything RecKip keeps lives on this device:
+/// Everything RecKip Vault keeps lives on this device:
 ///  • Android / iOS: Hive files in the app's private support folder
 ///  • Web: the browser's IndexedDB for this site
 /// Rows are stored as JSON strings keyed by id; attachment and logo bytes
@@ -56,7 +56,7 @@ class LocalDb {
   static Future<void> open() async {
     if (!kIsWeb) {
       final dir = await getApplicationSupportDirectory();
-      Hive.init('${dir.path}/reckip');
+      Hive.init('${dir.path}/reckip_vault');
     }
     await _openPrefs();
     if (kIsWeb) {
@@ -75,7 +75,7 @@ class LocalDb {
     Hive.init(path);
     isOpen = false;
     await _openPrefs();
-    await _openBoxes(sha256.convert(utf8.encode('reckip-test:$path')).bytes);
+    await _openBoxes(sha256.convert(utf8.encode('reckip-vault-test:$path')).bytes);
   }
 
   /// Web: opens the data with the PIN (after the PIN was checked).
@@ -263,7 +263,7 @@ class DeviceKey {
     aOptions: AndroidOptions(encryptedSharedPreferences: true),
     iOptions: IOSOptions(accessibility: KeychainAccessibility.first_unlock_this_device),
   );
-  static const _name = 'reckip_db_key_v1';
+  static const _name = 'reckip_vault_db_key_v1';
 
   static Future<List<int>> get() async {
     final saved = await _storage.read(key: _name);

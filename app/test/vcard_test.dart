@@ -1,6 +1,6 @@
 import 'package:flutter_test/flutter_test.dart';
-import 'package:reckip/core/vcard.dart';
-import 'package:reckip/models/models.dart';
+import 'package:reckip_vault/core/vcard.dart';
+import 'package:reckip_vault/models/models.dart';
 
 void main() {
   test('vCard escapes commas and skips empty fields', () {

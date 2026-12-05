@@ -1,6 +1,6 @@
 import 'package:flutter_test/flutter_test.dart';
-import 'package:reckip/core/notifications.dart';
-import 'package:reckip/models/models.dart';
+import 'package:reckip_vault/core/notifications.dart';
+import 'package:reckip_vault/models/models.dart';
 
 VaultRecord _rec(String title, DateTime? expiry, List<int> days, {bool remind = true}) => VaultRecord(
       id: title,

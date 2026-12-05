@@ -1,5 +1,5 @@
 import 'package:flutter_test/flutter_test.dart';
-import 'package:reckip/models/models.dart';
+import 'package:reckip_vault/models/models.dart';
 
 void main() {
   test('Profile initials', () {

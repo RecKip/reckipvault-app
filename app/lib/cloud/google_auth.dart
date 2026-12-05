@@ -26,7 +26,7 @@ class GoogleAuth {
 
   static GoogleSignIn get _client => _g ??= GoogleSignIn(
         clientId: kIsWeb ? CloudConfig.webClientId : (_ios ? CloudConfig.iosClientId : null),
-        // RecKip keeps synced data in the user's Drive app folder, so ask for it
+        // RecKip Vault keeps synced data in the user's Drive app folder, so ask for it
         // up front: every token then carries the Drive permission.
         scopes: const ['email', driveScope],
       );

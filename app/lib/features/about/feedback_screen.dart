@@ -93,7 +93,7 @@ class _FeedbackScreenState extends State<FeedbackScreen> {
             Text(
               _sent
                   ? 'We read every message. If you left an email, we\'ll reply there.'
-                  : 'Ideas, problems and questions all help make RecKip better. Don\'t include passwords or document numbers.',
+                  : 'Ideas, problems and questions all help make RecKip Vault better. Don\'t include passwords or document numbers.',
               style: TextStyle(color: c.muted, fontSize: 13.5),
             ),
           ]),

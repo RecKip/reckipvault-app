@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-# Checks RecKip's Firebase project setup with the values in lib/cloud/cloud_config.dart.
+# Checks RecKip Vault's Firebase project setup with the values in lib/cloud/cloud_config.dart.
 # Creates a throwaway account, checks Firestore and its rules, then deletes the account.
 set -u
 cd "$(dirname "$0")/.."

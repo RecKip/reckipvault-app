@@ -38,7 +38,7 @@ class _RecKipAppState extends ConsumerState<RecKipApp> {
     final settings = ref.watch(settingsProvider);
     NotificationService.instance.onOpen = (route) => router.push(route);
     return MaterialApp.router(
-      title: 'RecKip',
+      title: 'RecKip Vault',
       debugShowCheckedModeBanner: false,
       theme: AppTheme.light(),
       darkTheme: AppTheme.dark(),

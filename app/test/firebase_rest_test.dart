@@ -3,7 +3,7 @@ import 'dart:convert';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:http/http.dart' as http;
 import 'package:http/testing.dart';
-import 'package:reckip/cloud/firebase_rest.dart';
+import 'package:reckip_vault/cloud/firebase_rest.dart';
 
 /// Firestore's real replies, so the app reads them the right way.
 void main() {
@@ -22,7 +22,7 @@ void main() {
     final api = withReply(404, jsonEncode({
       'error': {
         'code': 404,
-        'message': 'Document "projects/reckip-22a1f/databases/(default)/documents/users/u1" not found.',
+        'message': 'Document "projects/reckip-vault-prod/databases/(default)/documents/users/u1" not found.',
         'status': 'NOT_FOUND',
       }
     }));
@@ -32,7 +32,7 @@ void main() {
 
   test('a project without a database says so', () async {
     final api = withReply(404, jsonEncode({
-      'error': {'code': 404, 'message': 'The database (default) does not exist for project reckip-22a1f', 'status': 'NOT_FOUND'}
+      'error': {'code': 404, 'message': 'The database (default) does not exist for project reckip-vault-prod', 'status': 'NOT_FOUND'}
     }));
     await api.resume(user);
     await expectLater(api.getDoc('users/u1'), throwsA(isA<CloudError>().having((e) => e.code, 'code', 'no-database')));

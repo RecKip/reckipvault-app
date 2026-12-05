@@ -4,13 +4,13 @@ import 'dart:typed_data';
 
 import 'package:flutter_test/flutter_test.dart';
 import 'package:hive_ce/hive.dart';
-import 'package:reckip/cloud/cloud_sync.dart';
-import 'package:reckip/cloud/firebase_rest.dart';
-import 'package:reckip/cloud/merge.dart';
-import 'package:reckip/core/settings.dart';
-import 'package:reckip/data/local_db.dart';
-import 'package:reckip/data/repositories.dart';
-import 'package:reckip/models/models.dart';
+import 'package:reckip_vault/cloud/cloud_sync.dart';
+import 'package:reckip_vault/cloud/firebase_rest.dart';
+import 'package:reckip_vault/cloud/merge.dart';
+import 'package:reckip_vault/core/settings.dart';
+import 'package:reckip_vault/data/local_db.dart';
+import 'package:reckip_vault/data/repositories.dart';
+import 'package:reckip_vault/models/models.dart';
 
 import 'cloud_fakes.dart';
 
@@ -53,8 +53,8 @@ void main() {
     }
 
     setUpAll(() async {
-      a = await Directory.systemTemp.createTemp('reckip_a');
-      b = await Directory.systemTemp.createTemp('reckip_b');
+      a = await Directory.systemTemp.createTemp('reckip_vault_a');
+      b = await Directory.systemTemp.createTemp('reckip_vault_b');
       cloud
         ..api = fake
         ..store = drive
@@ -94,8 +94,8 @@ void main() {
           reason: 'Firestore only keeps a pointer (and the device list)');
       expect(cloud.devices.single.approved, isTrue, reason: "the account's first device is approved");
       expect(fake.docs['users/uid-1']!['driveAccount'], 'alex@gmail.com');
-      expect(drive.named('reckip-sync-').length, 1);
-      expect(drive.named('reckip-file-').length, 1);
+      expect(drive.named('reckip-vault-sync-').length, 1);
+      expect(drive.named('reckip-vault-file-').length, 1);
       final everything = jsonEncode(fake.docs) + drive.files.values.map((f) => latin1.decode(f.$2)).join();
       expect(everything.contains('Passport'), isFalse, reason: 'only encrypted data leaves the device');
       expect(everything.contains('AB1234567'), isFalse);
@@ -150,8 +150,8 @@ void main() {
       expect(cloud.devices.length, 2, reason: 'A sees both devices');
       expect(cloud.devices.every((d) => d.approved), isTrue);
       expect(LocalDb.files.length, 0, reason: 'the deleted record\'s file is gone here too');
-      expect(drive.named('reckip-file-'), isEmpty, reason: 'and from Google Drive');
-      expect(drive.named('reckip-sync-').length, 1, reason: 'old snapshots are tidied up');
+      expect(drive.named('reckip-vault-file-'), isEmpty, reason: 'and from Google Drive');
+      expect(drive.named('reckip-vault-sync-').length, 1, reason: 'old snapshots are tidied up');
 
       // A changes the PIN; B is asked once and adopts it
       await Settings.instance.setPin('246800');
@@ -185,15 +185,15 @@ void main() {
       await cloud.syncNow();
       expect(cloud.status, CloudStatus.synced, reason: cloud.error);
       expect(cloud.failedUploads, 1);
-      expect(drive.named('reckip-file-'), isEmpty);
-      expect(drive.named('reckip-sync-').length, 1, reason: 'the records still went up');
+      expect(drive.named('reckip-vault-file-'), isEmpty);
+      expect(drive.named('reckip-vault-sync-').length, 1, reason: 'the records still went up');
       expect(cloud.syncLog.any((l) => l.contains('Uploading files')), isTrue);
 
       drive.failFilePuts = false;
       await cloud.syncNow();
       expect(cloud.status, CloudStatus.synced, reason: cloud.error);
       expect(cloud.failedUploads, 0);
-      expect(drive.named('reckip-file-').length, 1, reason: 'the file goes on the next sync');
+      expect(drive.named('reckip-vault-file-').length, 1, reason: 'the file goes on the next sync');
       expect(LocalDb.files.length, 1, reason: 'and is never treated as deleted');
     });
   });

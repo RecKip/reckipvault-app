@@ -73,7 +73,7 @@
   }
 }
 
-// Contact form: saved to the `feedback` collection in RecKip's Firestore
+// Contact form: saved to the `feedback` collection in RecKip Vault's Firestore
 // (create-only rules). The deploy fills in the project from app/lib/cloud/cloud_config.dart.
 {
   const API_KEY = '__FIREBASE_API_KEY__';
@@ -105,7 +105,7 @@
       if (!ready) {
         // Not connected yet: open a prefilled GitHub issue instead.
         const title = encodeURIComponent(kind[0].toUpperCase() + kind.slice(1) + ': ' + message.slice(0, 60));
-        window.open('https://github.com/fahadrazacc/reckip-app/issues/new?title=' + title + '&body=' + encodeURIComponent(message), '_blank', 'noopener');
+        window.open('https://github.com/RecKip/reckipvault-app/issues/new?title=' + title + '&body=' + encodeURIComponent(message), '_blank', 'noopener');
         return say('Opened GitHub so you can post it there.', 'ok');
       }
       const button = form.querySelector('button[type=submit]');
