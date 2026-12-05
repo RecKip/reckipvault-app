@@ -63,7 +63,7 @@ Config: `app/lib/cloud/cloud_config.dart` (public identifiers only; access is co
 
 ### Setup (done)
 1. **Firestore rules** (`firestore.rules`): each user reads and writes only `users/{uid}` and below; `usernames` can be looked up by signed-in users and claimed once; a `shares` document is visible only to its two people, managed by the owner, and an editor may only update its content; `feedback` is create-only with field checks; everything else is denied.
-2. **Authentication**: Email/Password and Google providers enabled; `fahadrazacc.github.io` added to authorized domains. Google Drive API enabled (sync storage and backups). The web OAuth client allows `https://fahadrazacc.github.io`, `https://reckip-22a1f.firebaseapp.com` and `http://localhost`.
+2. **Authentication**: Email/Password and Google providers enabled; `reckip.github.io` added to authorized domains. Google Drive API enabled (sync storage and backups). The web OAuth client allows `https://reckip.github.io`, `https://reckip-22a1f.firebaseapp.com` and `http://localhost`.
 3. **Android app** `app.reckip` registered with the SHA-1 of the private signing key (`32:DD:F3:86:54:8E:9E:01:9C:3E:02:F6:96:FE:CD:FB:C7:13:87:32`) and of the old test key (`7A:46:72:BA:…:9A:10`). If you later use Google Play App Signing, add Google's app-signing SHA-1 too.
 4. **iPhone app** `app.reckip` registered; its client ID is in the config, and the build adds the Google sign-in URL scheme.
 5. **Check**: `.github/workflows/cloud-check.yml` runs `app/tool/cloud_check.sh` whenever the config or rules change. It signs up throwaway accounts and checks sign-in, Firestore and the rules (own copy, usernames, live shares: owner, recipient, view-only, outsider), the contact form and the Drive API, then deletes the accounts.
@@ -77,9 +77,9 @@ Read contact form messages in Firestore Database → `feedback`.
 - **Android**: `.github/workflows/android-apk.yml` runs analysis and tests, builds a release APK signed with the private key from the GitHub secrets (falls back to the public test key without them), and publishes it as a GitHub Release.
 - **iPhone**: `.github/workflows/ios.yml` builds an unsigned `.ipa` (install with Sideloadly / AltStore, or set up signing for TestFlight).
 - **Website**: `.github/workflows/pages.yml` deploys `site/` at the root and the Flutter web app at `/app/`:
-  - Website: https://fahadrazacc.github.io/reckip-app/
-  - Web app: https://fahadrazacc.github.io/reckip-app/app/
-  - Latest APK: https://github.com/fahadrazacc/reckip-app/releases/latest/download/RecKip.apk
+  - Website: https://reckip.github.io/reckipvault-app/
+  - Web app: https://reckip.github.io/reckipvault-app/app/
+  - Latest APK: https://github.com/RecKip/reckipvault-app/releases/latest/download/RecKip.apk
 
 **Screenshots**: `.github/workflows/screenshots.yml` renders the main screens (light, dark, wide) and publishes them on the `screenshots` branch.
 

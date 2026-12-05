@@ -7,9 +7,9 @@ import 'package:url_launcher/url_launcher.dart';
 import '../../core/theme.dart';
 import '../../widgets/ui.dart';
 
-const appSiteUrl = 'https://fahadrazacc.github.io/reckip-app/';
-const appWebUrl = 'https://fahadrazacc.github.io/reckip-app/app/';
-const appApkUrl = 'https://github.com/fahadrazacc/reckip-app/releases/latest/download/RecKip.apk';
+const appSiteUrl = 'https://reckip.github.io/reckipvault-app/';
+const appWebUrl = 'https://reckip.github.io/reckipvault-app/app/';
+const appApkUrl = 'https://github.com/RecKip/reckipvault-app/releases/latest/download/RecKip.apk';
 
 const _inviteText = 'I keep my family\'s documents, ID cards and reminders in RecKip. '
     'Get it for Android, iPhone or the web: $appSiteUrl';
