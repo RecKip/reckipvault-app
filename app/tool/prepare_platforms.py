@@ -129,7 +129,13 @@ if not gradle.exists():
     sys.exit("prepare_platforms: expected android/app/build.gradle.kts (Kotlin DSL) from a current Flutter")
 
 
+# Store IDs (permanent once uploaded). flutter create makes app.reckip; the
+# Kotlin namespace stays app.reckip so MainActivity's package still matches.
+APP_ID = "com.reckip.vault"
+
+
 def app_gradle(t):
+    t = re.sub(r'applicationId\s*=\s*"[^"]*"', f'applicationId = "{APP_ID}"', t)
     t = once(t, "isCoreLibraryDesugaringEnabled",
              lambda s: re.sub(r"compileOptions\s*\{", "compileOptions {\n        isCoreLibraryDesugaringEnabled = true", s, count=1))
     t = re.sub(r"minSdk\s*=\s*flutter\.minSdkVersion", "minSdk = maxOf(flutter.minSdkVersion, 24)", t)
@@ -186,6 +192,10 @@ def plist(t):
 
 
 edit("ios/Runner/Info.plist", plist)
+
+edit("ios/Runner.xcodeproj/project.pbxproj", lambda t: re.sub(
+    r"PRODUCT_BUNDLE_IDENTIFIER = app\.reckip(\.RunnerTests)?;",
+    lambda m: f"PRODUCT_BUNDLE_IDENTIFIER = {APP_ID}{m.group(1) or ''};", t))
 
 # Google sign-in on iPhone needs the iOS client's reversed id as a URL scheme.
 _cfg = (ROOT / "lib/cloud/cloud_config.dart").read_text()

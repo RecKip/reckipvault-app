@@ -42,7 +42,7 @@ One Flutter codebase that runs as a website and as Android and iPhone apps. Same
 
 ## Firebase (own project)
 
-RecKip has its **own Firebase project, `reckip-22a1f`** ([console](https://console.firebase.google.com/project/reckip-22a1f)), kept separate from Ledgerly (`ledgerly-f2170`) and PassKey Vault (`passkey-vault-dc071`) so each app can be managed, billed and handed over on its own. Sign-in, rules and the contact form follow the same pattern in all three; RecKip differs in keeping the synced data in each user's own Google Drive:
+RecKip has its **own Firebase projects in the RecKip Google Cloud org**: `reckip-vault-prod` ([console](https://console.firebase.google.com/project/reckip-vault-prod)), used by the app, and `reckip-vault-dev` for testing (free Spark plan; the old personal project `reckip-22a1f` is no longer used). They are kept separate from RecKip Spend (`reckip-spend-prod`) and RecKip Pass (`reckip-pass-prod`) so each app can be managed, billed and handed over on its own. Sign-in, rules and the contact form follow the same pattern in all three; RecKip differs in keeping the synced data in each user's own Google Drive:
 
 | What | Where |
 |---|---|
@@ -53,7 +53,7 @@ RecKip has its **own Firebase project, `reckip-22a1f`** ([console](https://conso
 | Usernames | Firestore `usernames/{name}`: uid and public key (claim once, can't be changed) |
 | Live shares | Firestore `shares/{id}` (one per profile and person; readers = the two of them), with `chunks/` and `files/` (up to 10 MB each), all encrypted with a key only those two can derive |
 | Website contact form | Firestore `feedback` |
-| Website + web app | GitHub Pages (like Ledgerly and PassKey Vault); also Firebase Hosting at `https://reckip-22a1f.web.app` if the `FIREBASE_SERVICE_ACCOUNT` secret is added |
+| Website + web app | GitHub Pages (like Ledgerly and PassKey Vault); also Firebase Hosting at `https://reckip-vault-prod.web.app` if the `FIREBASE_SERVICE_ACCOUNT` secret is added |
 
 Config: `app/lib/cloud/cloud_config.dart` (public identifiers only; access is controlled by the rules, and everything is encrypted first).
 
@@ -63,9 +63,9 @@ Config: `app/lib/cloud/cloud_config.dart` (public identifiers only; access is co
 
 ### Setup (done)
 1. **Firestore rules** (`firestore.rules`): each user reads and writes only `users/{uid}` and below; `usernames` can be looked up by signed-in users and claimed once; a `shares` document is visible only to its two people, managed by the owner, and an editor may only update its content; `feedback` is create-only with field checks; everything else is denied.
-2. **Authentication**: Email/Password and Google providers enabled; `fahadrazacc.github.io` added to authorized domains. Google Drive API enabled (sync storage and backups). The web OAuth client allows `https://fahadrazacc.github.io`, `https://reckip-22a1f.firebaseapp.com` and `http://localhost`.
-3. **Android app** `app.reckip` registered with the SHA-1 of the private signing key (`32:DD:F3:86:54:8E:9E:01:9C:3E:02:F6:96:FE:CD:FB:C7:13:87:32`) and of the old test key (`7A:46:72:BA:…:9A:10`). If you later use Google Play App Signing, add Google's app-signing SHA-1 too.
-4. **iPhone app** `app.reckip` registered; its client ID is in the config, and the build adds the Google sign-in URL scheme.
+2. **Authentication**: Email/Password and Google providers enabled; `reckip.github.io` added to authorized domains. Google Drive API enabled (sync storage and backups). The web OAuth client allows `https://reckip.github.io`, `https://reckip-vault-prod.firebaseapp.com` and `http://localhost`.
+3. **Android app** `com.reckip.vault` registered with the SHA-1 of the private signing key (`32:DD:F3:86:54:8E:9E:01:9C:3E:02:F6:96:FE:CD:FB:C7:13:87:32`) and of the old test key (`7A:46:72:BA:…:9A:10`). If you later use Google Play App Signing, add Google's app-signing SHA-1 too.
+4. **iPhone app** `com.reckip.vault` registered; its client ID is in the config, and the build adds the Google sign-in URL scheme.
 5. **Check**: `.github/workflows/cloud-check.yml` runs `app/tool/cloud_check.sh` whenever the config or rules change. It signs up throwaway accounts and checks sign-in, Firestore and the rules (own copy, usernames, live shares: owner, recipient, view-only, outsider), the contact form and the Drive API, then deletes the accounts.
 
 Read contact form messages in Firestore Database → `feedback`.
@@ -89,6 +89,7 @@ The native `android/`, `ios/` and `web/` folders aren't committed: each build ru
 ```bash
 cd app
 flutter create --platforms=android,ios,web --org app --project-name reckip .
+# tool/prepare_platforms.py then sets the store ID to com.reckip.vault
 python3 tool/prepare_platforms.py
 flutter pub get && dart run flutter_launcher_icons
 flutter run              # phone or emulator
