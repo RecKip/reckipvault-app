@@ -46,22 +46,21 @@ jobs:
           echo "FIREBASE_PROJECT=${PROJECT}" >> "$GITHUB_ENV"
 
       # Same site on Firebase Hosting (https://vault.reckip.com), web app at /app/ there too.
-      # Signs in to Google Cloud without a stored key (Workload Identity Federation);
-      # skipped until the repo variables GCP_WIF_PROVIDER and FIREBASE_DEPLOY_SA are set.
+      # Signs in to Google Cloud without a stored key (Workload Identity Federation,
+      # allowed for this repo only; set up by spend-app/tool/firebase_hosting_setup.sh).
       - name: Prepare Firebase Hosting copy
-        if: vars.GCP_WIF_PROVIDER != ''
         run: |
           cp -R public_site firebase_site
           sed -i 's#<base href="/${{ github.event.repository.name }}/app/">#<base href="/app/">#' firebase_site/app/index.html
           grep -q '<base href="/app/">' firebase_site/app/index.html
       - name: Sign in to Google Cloud
-        if: vars.GCP_WIF_PROVIDER != ''
+        continue-on-error: true  # never block the GitHub Pages deploy
         uses: google-github-actions/auth@v3
         with:
-          workload_identity_provider: ${{ vars.GCP_WIF_PROVIDER }}
-          service_account: ${{ vars.FIREBASE_DEPLOY_SA }}
+          workload_identity_provider: projects/535027220847/locations/global/workloadIdentityPools/github/providers/github
+          service_account: github-deploy@reckip-vault-prod.iam.gserviceaccount.com
       - name: Deploy to Firebase Hosting
-        if: vars.GCP_WIF_PROVIDER != ''
+        continue-on-error: true  # never block the GitHub Pages deploy
         run: npx --yes firebase-tools@15 deploy --only hosting --project "$FIREBASE_PROJECT" --non-interactive --message "${{ github.sha }}"
 
       - uses: actions/configure-pages@v5
