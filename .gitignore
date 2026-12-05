@@ -30,3 +30,4 @@ node_modules/
 # Rendered by the screenshots workflow (published on the `screenshots` branch)
 app/test/screens/
 firebase_site/
+__pycache__/
