@@ -77,9 +77,9 @@ Read contact form messages in Firestore Database → `feedback`.
 - **Android**: `.github/workflows/android-apk.yml` runs analysis and tests, builds a release APK signed with the private key from the GitHub secrets (falls back to the public test key without them), and publishes it as a GitHub Release.
 - **iPhone**: `.github/workflows/ios.yml` builds an unsigned `.ipa` (install with Sideloadly / AltStore, or set up signing for TestFlight).
 - **Website**: `.github/workflows/pages.yml` deploys `site/` at the root and the Flutter web app at `/app/`:
-  - Website: https://fahadrazacc.github.io/reckip-app/
-  - Web app: https://fahadrazacc.github.io/reckip-app/app/
-  - Latest APK: https://github.com/fahadrazacc/reckip-app/releases/latest/download/RecKip.apk
+  - Website: https://reckip.github.io/reckipvault-app/
+  - Web app: https://reckip.github.io/reckipvault-app/app/
+  - Latest APK: https://github.com/RecKip/reckipvault-app/releases/latest/download/RecKip.apk
 
 **Screenshots**: `.github/workflows/screenshots.yml` renders the main screens (light, dark, wide) and publishes them on the `screenshots` branch.
 
