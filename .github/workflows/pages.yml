@@ -45,27 +45,23 @@ jobs:
           sed -i "s/__FIREBASE_API_KEY__/${KEY}/; s/__FIREBASE_PROJECT_ID__/${PROJECT}/" public_site/main.js
           echo "FIREBASE_PROJECT=${PROJECT}" >> "$GITHUB_ENV"
 
-      # Same site on Firebase Hosting (https://<project>.web.app), once the
-      # FIREBASE_SERVICE_ACCOUNT secret is added. The web app lives at /app/ there.
+      # Same site on Firebase Hosting (https://vault.reckip.com), web app at /app/ there too.
+      # Signs in to Google Cloud without a stored key (Workload Identity Federation,
+      # allowed for this repo only; set up by spend-app/tool/firebase_hosting_setup.sh).
       - name: Prepare Firebase Hosting copy
-        env:
-          HAS_FIREBASE: ${{ secrets.FIREBASE_SERVICE_ACCOUNT != '' }}
         run: |
-          if [ "$HAS_FIREBASE" = "true" ] && [ -n "$FIREBASE_PROJECT" ]; then
-            cp -R public_site firebase_site
-            sed -i 's#<base href="/${{ github.event.repository.name }}/app/">#<base href="/app/">#' firebase_site/app/index.html
-            echo "DEPLOY_FIREBASE=true" >> "$GITHUB_ENV"
-          else
-            echo "Firebase Hosting skipped: add the FIREBASE_SERVICE_ACCOUNT secret and the project in cloud_config.dart."
-          fi
-      - name: Deploy to Firebase Hosting
-        if: env.DEPLOY_FIREBASE == 'true'
-        uses: FirebaseExtended/action-hosting-deploy@v0
+          cp -R public_site firebase_site
+          sed -i 's#<base href="/${{ github.event.repository.name }}/app/">#<base href="/app/">#' firebase_site/app/index.html
+          grep -q '<base href="/app/">' firebase_site/app/index.html
+      - name: Sign in to Google Cloud
+        continue-on-error: true  # never block the GitHub Pages deploy
+        uses: google-github-actions/auth@v3
         with:
-          repoToken: ${{ secrets.GITHUB_TOKEN }}
-          firebaseServiceAccount: ${{ secrets.FIREBASE_SERVICE_ACCOUNT }}
-          projectId: ${{ env.FIREBASE_PROJECT }}
-          channelId: live
+          workload_identity_provider: projects/535027220847/locations/global/workloadIdentityPools/github/providers/github
+          service_account: github-deploy@reckip-vault-prod.iam.gserviceaccount.com
+      - name: Deploy to Firebase Hosting
+        continue-on-error: true  # never block the GitHub Pages deploy
+        run: npx --yes firebase-tools@15 deploy --only hosting --project "$FIREBASE_PROJECT" --non-interactive --message "${{ github.sha }}"
 
       - uses: actions/configure-pages@v5
       - uses: actions/upload-pages-artifact@v3
