@@ -356,35 +356,49 @@ class AppLogo extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final c = context.c;
+    // RecKip Vault app icon (RecKip "Card stack" brand), painted so it stays
+    // sharp at any size.
     return Container(
       width: size,
       height: size,
       decoration: BoxDecoration(
-        color: c.surface,
-        borderRadius: BorderRadius.circular(size * 0.31),
-        border: Border.all(color: c.border),
+        borderRadius: BorderRadius.circular(size * 0.25),
         boxShadow: [
           BoxShadow(color: c.accent.withValues(alpha: 0.08), spreadRadius: 10),
           BoxShadow(color: c.accent.withValues(alpha: 0.04), spreadRadius: 22),
         ],
       ),
-      child: Center(
-        child: Stack(clipBehavior: Clip.none, children: [
-          Icon(Icons.folder_shared_rounded, color: c.accent, size: size * 0.5),
-          Positioned(
-            right: -size * 0.06,
-            bottom: -size * 0.04,
-            child: Container(
-              width: size * 0.22,
-              height: size * 0.22,
-              decoration: BoxDecoration(color: const Color(0xFFEF9F27), shape: BoxShape.circle, border: Border.all(color: c.surface, width: 2)),
-              child: Icon(Icons.schedule_rounded, size: size * 0.14, color: Colors.white),
-            ),
-          ),
-        ]),
-      ),
+      child: CustomPaint(size: Size.square(size), painter: const _VaultMarkPainter()),
     );
   }
+}
+
+/// Draws the RecKip Vault icon on a 64 x 64 grid scaled to the canvas:
+/// violet tile, soft back card, white front card with an ID-card glyph.
+class _VaultMarkPainter extends CustomPainter {
+  const _VaultMarkPainter();
+
+  static const _violet = Color(0xFF7048E8);
+
+  @override
+  void paint(Canvas canvas, Size size) {
+    canvas.scale(size.width / 64, size.height / 64);
+    RRect r(double x, double y, double w, double h, double rad) =>
+        RRect.fromRectAndRadius(Rect.fromLTWH(x, y, w, h), Radius.circular(rad));
+    canvas.drawRRect(r(0, 0, 64, 64, 16), Paint()..color = _violet);
+    canvas.drawRRect(r(16, 13, 38, 28, 7), Paint()..color = Colors.white.withValues(alpha: 0.38));
+    canvas.drawRRect(r(10, 22, 38, 28, 7), Paint()..color = Colors.white);
+    canvas.drawCircle(const Offset(19.5, 35.5), 4.5, Paint()..color = _violet);
+    final line = Paint()
+      ..color = _violet
+      ..strokeWidth = 3.5
+      ..strokeCap = StrokeCap.round;
+    canvas.drawLine(const Offset(29, 33), const Offset(40, 33), line);
+    canvas.drawLine(const Offset(29, 39), const Offset(36, 39), line);
+  }
+
+  @override
+  bool shouldRepaint(covariant CustomPainter oldDelegate) => false;
 }
 
 
