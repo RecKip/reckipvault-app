@@ -63,7 +63,14 @@ class LocalDb {
       // First run (no PIN yet): a new key, locked with the PIN once it's set.
       if (prefs.get('local_key') == null && prefs.get('pin_hash') == null) {
         _key = Hive.generateSecureKey();
-        await _openBoxes(_key!);
+        try {
+          await _openBoxes(_key!);
+        } catch (_) {
+          // Data left by an earlier first run that never got a PIN: its key was never saved,
+          // so nobody can read it. Clear it and start fresh instead of showing a blank page.
+          await _deleteEncryptedBoxes();
+          await _openBoxes(_key!);
+        }
       }
       return; // otherwise opened by [unlockWithPin]
     }
@@ -122,12 +129,19 @@ class LocalDb {
 
   /// Erases everything, including data that's still locked (web "Forgot PIN").
   static Future<void> wipeLocked() async {
-    for (final n in [..._names.map((n) => '${n}_e'), 'files_e', ..._names, 'files']) {
+    await _deleteEncryptedBoxes();
+    for (final n in [..._names, 'files']) {
       await Hive.deleteBoxFromDisk(n);
     }
     await prefs.clear();
     _key = Hive.generateSecureKey();
     await _openBoxes(_key!);
+  }
+
+  static Future<void> _deleteEncryptedBoxes() async {
+    for (final n in [..._names.map((n) => '${n}_e'), 'files_e']) {
+      await Hive.deleteBoxFromDisk(n);
+    }
   }
 
   static Future<void> _openPrefs() async {
