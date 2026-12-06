@@ -7,8 +7,8 @@ import 'package:url_launcher/url_launcher.dart';
 import '../../core/theme.dart';
 import '../../widgets/ui.dart';
 
-const appSiteUrl = 'https://reckip.github.io/reckipvault-app/';
-const appWebUrl = 'https://reckip.github.io/reckipvault-app/app/';
+const appSiteUrl = 'https://vault.reckip.com/';
+const appWebUrl = 'https://vault.reckip.com/app/';
 const appApkUrl = 'https://github.com/RecKip/reckipvault-app/releases/latest/download/RecKip-Vault.apk';
 
 const _inviteText = 'I keep my family\'s documents, ID cards and reminders in RecKip Vault. '
