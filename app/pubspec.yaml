@@ -43,6 +43,7 @@ dev_dependencies:
     sdk: flutter
   flutter_lints: ^5.0.0
   flutter_launcher_icons: ^0.14.3
+  flutter_native_splash: ^2.4.8
 
 flutter:
   uses-material-design: true
@@ -75,3 +76,13 @@ flutter_launcher_icons:
     image_path: "assets/icon/icon.png"
     background_color: "#7048E8"
     theme_color: "#7048E8"
+
+flutter_native_splash:
+  color: "#F3F5FA"
+  color_dark: "#0B0F19"
+  image: assets/icon/splash.png
+  android_12:
+    color: "#F3F5FA"
+    color_dark: "#0B0F19"
+    image: assets/icon/splash_android12.png
+  web: false

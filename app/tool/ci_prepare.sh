@@ -9,4 +9,5 @@ flutter create --platforms=android,ios,web --org com.reckip --project-name recki
 python3 tool/prepare_platforms.py
 flutter pub get
 dart run flutter_launcher_icons
+dart run flutter_native_splash:create
 
